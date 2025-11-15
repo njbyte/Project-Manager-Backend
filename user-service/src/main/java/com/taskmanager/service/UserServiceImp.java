@@ -1,5 +1,6 @@
 package com.taskmanager.service;
 
+import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,12 +17,7 @@ public class UserServiceImp implements UserService {
   }
 
   @Override
-  public UserResponseDto createUser(UserResponseDto userResponseDto) {
-    return null;
-  }
-
-  @Override
-  public UserResponseDto updateUser(Long id, UserResponseDto userResponseDto) {
+  public UserResponseDto createUser(UserRequestDto userRequestDto) {
     return null;
   }
 
