@@ -2,8 +2,12 @@ package com.taskmanager.controller;
 
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
+import com.taskmanager.service.UserServiceImp;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,15 +19,21 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
 public class UserController {
+  private final UserServiceImp userService;
+
   @GetMapping
-  public ResponseEntity<Page<UserResponseDto>> getAllUsers() {
-    return null;
+  public ResponseEntity<Page<UserResponseDto>> getAllUsers(
+      @PageableDefault(size = 10, page = 0) Pageable pageable) {
+    Page<UserResponseDto> users = userService.getAllUsers(pageable);
+    return ResponseEntity.ok(users);
   }
 
   @GetMapping("/{id}")
   public ResponseEntity<UserResponseDto> getUserById(@PathVariable Long id) {
-    return null;
+    UserResponseDto user = userService.getUserById(id);
+    return ResponseEntity.ok(user);
   }
 
   @PostMapping

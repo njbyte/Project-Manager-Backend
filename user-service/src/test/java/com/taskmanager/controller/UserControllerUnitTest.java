@@ -22,7 +22,6 @@ import java.util.List;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.data.domain.Page;
@@ -33,7 +32,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(MockitoExtension.class)
+@WebMvcTest(UserController.class)
 public class UserControllerUnitTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
@@ -174,7 +173,7 @@ public class UserControllerUnitTest {
   @Test
   void getAllUsers_ShouldReturnPageOfUsers_WithDefaultPagination() throws Exception {
     // Arrange
-    UserResponseDto user2 =
+    UserResponseDto userResponseDto2 =
         UserResponseDto.builder()
             .id(2L)
             .firstName("test1")
@@ -182,7 +181,7 @@ public class UserControllerUnitTest {
             .email("test1.user1@example.com")
             .build();
 
-    List<UserResponseDto> users = Arrays.asList(userResponseDto, user2);
+    List<UserResponseDto> users = Arrays.asList(userResponseDto, userResponseDto2);
     Pageable pageable = PageRequest.of(0, 10);
     Page<UserResponseDto> userPage = new PageImpl<>(users, pageable, users.size());
 
