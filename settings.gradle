@@ -5,4 +5,4 @@ plugins {
 }
 
 rootProject.name = 'myapp'
-include('user-service')
+include('user-service', 'project-service')
