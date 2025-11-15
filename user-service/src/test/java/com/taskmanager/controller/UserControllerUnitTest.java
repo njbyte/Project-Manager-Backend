@@ -2,10 +2,13 @@ package com.taskmanager.controller;
 
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -215,5 +218,34 @@ public class UserControllerUnitTest {
         .andExpect(jsonPath("$.totalElements", is(0)));
 
     verify(userService, times(1)).getAllUsers(any(Pageable.class));
+  }
+
+  // delete users
+  @Test
+  void deleteUser_ShouldReturnNoContent_WhenUserExists() throws Exception {
+    // Arrange
+    doNothing().when(userService).deleteUser(1L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/users/1")).andExpect(status().isNoContent());
+
+    verify(userService, times(1)).deleteUser(1L);
+  }
+
+  @Test
+  void deleteUser_ShouldReturnNotFound_WhenUserDoesNotExist() throws Exception {
+    // Arrange
+    doThrow(new UserNotFoundException(999L)).when(userService).deleteUser(999L);
+
+    // Act & Assert
+    mockMvc
+        .perform(delete("/api/v1/users/999"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status", is(404)))
+        .andExpect(jsonPath("$.error", is("Not Found")))
+        .andExpect(
+            jsonPath("$.message").value(org.hamcrest.Matchers.containsString("User not found")));
+
+    verify(userService, times(1)).deleteUser(999L);
   }
 }

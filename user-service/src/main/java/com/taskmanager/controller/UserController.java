@@ -39,6 +39,7 @@ public class UserController {
   @PostMapping
   public ResponseEntity<UserResponseDto> createUser(
       @Valid @RequestBody UserRequestDto userRequestDto) {
+    userService.createUser(userRequestDto);
     return null;
   }
 
