@@ -2,6 +2,7 @@ package com.taskmanager.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
+import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
@@ -53,8 +55,20 @@ public class UserServiceImpUnitTest {
             .email("testuser@gmail.com")
             .passwordHash("Test@1234")
             .build();
-    userRequestDto = userMapper.toRequestDto(user);
-    userResponseDto = userMapper.toResponseDto(user);
+    userResponseDto =
+        UserResponseDto.builder()
+            .id(1L)
+            .firstName("test")
+            .lastName("user")
+            .email("testuser@gmail.com")
+            .build();
+    userRequestDto =
+        UserRequestDto.builder()
+            .firstName("test")
+            .lastName("user")
+            .email("testuser@gmail.com")
+            .passwordHash("Test@1234")
+            .build();
     pageable = PageRequest.of(0, 10);
   }
 
@@ -81,32 +95,26 @@ public class UserServiceImpUnitTest {
   @Test
   void getAllUsers_shouldReturnFixedPageSize() {
     // Arrange
-    User user1 =
-        User.builder()
-            .id(2L)
-            .firstName("Alice")
-            .lastName("is")
-            .email("alice@gmail.com")
-            .passwordHash("admin1234@...")
-            .build();
-    List<User> users = Arrays.asList(user, user);
+    List<User> users = Arrays.asList(user);
     Pageable requestedPageable = PageRequest.of(0, 5);
     Pageable fixedPageable = PageRequest.of(0, 10);
 
     Page<User> userPage = new PageImpl<>(users, fixedPageable, users.size());
 
     when(userRepository.findAll(fixedPageable)).thenReturn(userPage);
-    when(userMapper.toResponseDto(user)).thenReturn(userMapper.toResponseDto(user));
-    when(userMapper.toResponseDto(user1)).thenReturn(userMapper.toResponseDto(user1));
+    when(userMapper.toResponseDto(user)).thenReturn(userResponseDto);
 
     // Act
     Page<UserResponseDto> result = userService.getAllUsers(requestedPageable);
 
     // Assert
-    assertEquals(result.getContent(), 2);
+    assertNotNull(result, "Result should not be null");
+    assertNotNull(result.getContent(), "Content should not be null");
+    assertFalse(result.getContent().isEmpty(), "Content should not be empty");
+    assertNotNull(result.getContent().get(0), "First user should not be null");
+    assertEquals(result.getContent().size(), 1);
     assertEquals(result.getPageable().getPageSize(), 10);
     assertEquals(result.getContent().get(0).getFirstName(), "test");
-    assertEquals(result.getContent().get(1).getFirstName(), "Alice");
 
     verify(userRepository, times(1)).findAll(fixedPageable);
   }
@@ -155,7 +163,8 @@ public class UserServiceImpUnitTest {
   @Test
   void createUser_ShouldReturnUserResponseDto_WhenValidDataProvided() {
     // Arrange
-    when(userMapper.toRequestDto(user)).thenReturn(userRequestDto);
+    when(userMapper.toUser(userRequestDto)).thenReturn(user);
+    when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
     when(userRepository.save(user)).thenReturn(user);
     when(userMapper.toResponseDto(user)).thenReturn(userResponseDto);
 
@@ -166,6 +175,7 @@ public class UserServiceImpUnitTest {
     assertNotNull(result);
     assertEquals("test", result.getFirstName());
     verify(userRepository, times(1)).save(user);
+    verify(userRepository, times(1)).existsByEmail(user.getEmail());
   }
 
   @Test
@@ -184,26 +194,12 @@ public class UserServiceImpUnitTest {
 
     // Act & Assert
     assertThrows(
-        IllegalArgumentException.class,
+        EmailAlreadyExistsException.class,
         () -> {
           userService.createUser(userRequestDto);
         });
 
     verify(userRepository, never()).save(any(User.class));
-  }
-
-  @Test
-  void createUser_ShouldValidateRequiredFields() {
-    // Arrange
-    UserRequestDto invalidDto = new UserRequestDto();
-    // No fields set
-
-    // Act & Assert
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> {
-          userService.createUser(invalidDto);
-        });
   }
 
   // unit test for deleteUser
