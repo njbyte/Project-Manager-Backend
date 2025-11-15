@@ -19,11 +19,11 @@ import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.service.UserServiceImp;
 import java.util.Arrays;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -34,10 +34,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(MockitoExtension.class)
-@RequiredArgsConstructor
 public class UserControllerUnitTest {
-  private MockMvc mockMvc;
-  private final ObjectMapper objectMapper;
+  @Autowired private MockMvc mockMvc;
+  @Autowired private ObjectMapper objectMapper;
+
   @MockitoBean private UserServiceImp userService;
 
   private UserRequestDto userRequestDto;
