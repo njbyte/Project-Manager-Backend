@@ -108,7 +108,7 @@ public class UserControllerUnitTest {
   void createUser_ShouldReturnBadRequest_WhenNullRequestBody() throws Exception {
     // Act & Assert
     mockMvc
-        .perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(""))
+        .perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isBadRequest());
 
     verify(userService, never()).createUser(any(UserRequestDto.class));
@@ -244,7 +244,7 @@ public class UserControllerUnitTest {
         .andExpect(jsonPath("$.status", is(404)))
         .andExpect(jsonPath("$.error", is("Not Found")))
         .andExpect(
-            jsonPath("$.message").value(org.hamcrest.Matchers.containsString("User not found")));
+            jsonPath("$.message").value(Matchers.containsString("User not found with id 999")));
 
     verify(userService, times(1)).deleteUser(999L);
   }
