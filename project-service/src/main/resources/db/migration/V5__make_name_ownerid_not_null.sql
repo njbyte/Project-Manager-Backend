@@ -1,0 +1,3 @@
+ALTER TABLE projects
+    ALTER COLUMN name SET NOT NULL,
+    ALTER COLUMN owner_id SET NOT NULL;
