@@ -36,7 +36,7 @@ public class ProjectMember {
   private LocalDateTime addedAt;
 
   public ProjectMember(Long userId, Project project) {
-    this.id = new ProjectMemberId(project.getId(), userId);
+    this.id = new ProjectMemberId(userId, project.getId());
     this.project = project;
   }
 
