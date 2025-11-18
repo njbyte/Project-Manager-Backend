@@ -83,7 +83,7 @@ public class ProjectUnitTest {
 
     // Then
     assertEquals(1, project.getMembers().size());
-    assertFalse(project.getMembers().stream().anyMatch(m -> m.getUserId().equals(42)));
+    assertFalse(project.getMembers().stream().anyMatch(m -> m.getUserId().equals(42L)));
   }
 
   @Test

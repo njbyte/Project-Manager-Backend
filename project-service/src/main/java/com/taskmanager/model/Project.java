@@ -50,4 +50,22 @@ public class Project {
    */
   @OneToMany(mappedBy = "project", orphanRemoval = true)
   private Set<ProjectMember> members = new HashSet<>();
+
+  public Project(String name, String description, Long ownerId) {
+    this.name = name;
+    this.description = description;
+    this.ownerId = ownerId;
+  }
+
+  public void addMember(Long userId) {
+    ProjectMember member = new ProjectMember(userId, this);
+    this.members.add(member);
+  }
+
+  public void removeMember(Long userId) {
+    this.members.stream()
+        .filter(member -> member.getUserId().equals(userId))
+        .findFirst()
+        .ifPresent(member -> this.members.remove(member));
+  }
 }
