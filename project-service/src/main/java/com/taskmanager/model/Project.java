@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -41,5 +42,6 @@ public class Project {
    * override equals and hashcode in ProjectMemberId, which are used by HashSet to determine
    * uniqueness.
    */
+  @OneToMany(mappedBy = "project", orphanRemoval = true)
   private Set<ProjectMember> members = new HashSet<>();
 }
