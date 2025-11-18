@@ -1,5 +1,6 @@
 package com.taskmanager.model;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -48,7 +49,7 @@ public class Project {
    * override equals and hashcode in ProjectMemberId, which are used by HashSet to determine
    * uniqueness.
    */
-  @OneToMany(mappedBy = "project", orphanRemoval = true)
+  @OneToMany(mappedBy = "project", orphanRemoval = true, cascade = CascadeType.ALL)
   private Set<ProjectMember> members = new HashSet<>();
 
   public Project(String name, String description, Long ownerId) {
@@ -63,9 +64,6 @@ public class Project {
   }
 
   public void removeMember(Long userId) {
-    this.members.stream()
-        .filter(member -> member.getUserId().equals(userId))
-        .findFirst()
-        .ifPresent(member -> this.members.remove(member));
+    members.removeIf(m -> m.getUserId().equals(userId));
   }
 }
