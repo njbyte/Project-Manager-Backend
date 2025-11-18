@@ -9,6 +9,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
@@ -17,6 +18,7 @@ import org.hibernate.annotations.CreationTimestamp;
 @Table(name = "project_members")
 @Getter
 @Setter
+@AllArgsConstructor
 public class ProjectMember {
 
   // without this won't know how to handle composite key
@@ -43,5 +45,9 @@ public class ProjectMember {
   // Convenience getter
   public Long getUserId() {
     return id.getUserId();
+  }
+
+  public Long getProjectId() {
+    return id.getProjectId();
   }
 }

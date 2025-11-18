@@ -10,13 +10,17 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
 @Table(name = "projects")
 @Getter
 @Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class Project {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
