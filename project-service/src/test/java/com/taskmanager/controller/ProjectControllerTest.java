@@ -2,9 +2,12 @@ package com.taskmanager.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -149,5 +152,29 @@ public class ProjectControllerTest {
         .andExpect(status().isNotFound());
 
     verify(projectService, times(1)).updateProject(eq(999L), any(UpdateProjectRequest.class));
+  }
+
+  @Test
+  void deleteProject_ExistingId_ReturnsNoContent() throws Exception {
+    // Arrange
+    doNothing().when(projectService).deleteProject(1L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/projects/1")).andExpect(status().isNoContent());
+
+    verify(projectService, times(1)).deleteProject(1L);
+  }
+
+  @Test
+  void deleteProject_NonExistingId_ReturnsNotFound() throws Exception {
+    // Arrange
+    doThrow(new ResourceNotFoundException("Project not found with id: 999"))
+        .when(projectService)
+        .deleteProject(999L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/projects/999")).andExpect(status().isNotFound());
+
+    verify(projectService, times(1)).deleteProject(999L);
   }
 }
