@@ -1,9 +1,9 @@
 package com.taskmanager.service;
 
-import com.taskmanager.dtos.CreateProjectRequest;
-import com.taskmanager.dtos.ProjectMemberResponse;
-import com.taskmanager.dtos.ProjectResponse;
-import com.taskmanager.dtos.UpdateProjectRequest;
+import com.taskmanager.dto.CreateProjectRequest;
+import com.taskmanager.dto.ProjectMemberResponse;
+import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.UpdateProjectRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 

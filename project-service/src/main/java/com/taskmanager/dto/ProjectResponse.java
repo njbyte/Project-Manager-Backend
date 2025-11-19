@@ -1,4 +1,4 @@
-package com.taskmanager.dtos;
+package com.taskmanager.dto;
 
 import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;

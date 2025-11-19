@@ -1,4 +1,4 @@
-package com.taskmanager.dtos;
+package com.taskmanager.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -8,9 +8,7 @@ import lombok.NoArgsConstructor;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class UpdateProjectRequest {
-  @NotBlank(message = "Project name is required")
-  private String name;
-
-  private String description;
+public class AddMemberRequest {
+  @NotBlank(message = "User ID is required")
+  private Long userId;
 }
