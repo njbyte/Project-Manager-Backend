@@ -4,9 +4,12 @@ import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.service.ProjectServiceImpl;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,5 +26,11 @@ public class ProjectController {
       @Valid @RequestBody CreateProjectRequest request) {
     ProjectResponse response = projectService.createProject(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<ProjectResponse> getProjectById(@NotNull @PathVariable Long id) {
+    ProjectResponse response = projectService.getProject(id);
+    return ResponseEntity.ok(response);
   }
 }

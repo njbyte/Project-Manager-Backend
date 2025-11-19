@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.exception.GlobalExceptionHandler;
+import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.service.ProjectServiceImpl;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,5 +82,35 @@ public class ProjectControllerTest {
         .andExpect(status().isBadRequest());
 
     verify(projectService, times(0)).createProject(any(CreateProjectRequest.class));
+  }
+
+  @Test
+  void getProject_ExistingId_ReturnsOk() throws Exception {
+    // Arrange
+    when(projectService.getProject(1L)).thenReturn(projectResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/projects/1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(1))
+        .andExpect(jsonPath("$.name").value("Test Project"));
+
+    verify(projectService, times(1)).getProject(1L);
+  }
+
+  @Test
+  void getProject_NonExistingId_ReturnsNotFound() throws Exception {
+    // Arrange
+    when(projectService.getProject(999L))
+        .thenThrow(new ResourceNotFoundException("Project not found with id: 999"));
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/projects/999"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.message").value("Project not found with id: 999"));
+
+    verify(projectService, times(1)).getProject(999L);
   }
 }
