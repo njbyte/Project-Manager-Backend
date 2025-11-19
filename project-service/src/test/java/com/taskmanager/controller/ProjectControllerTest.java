@@ -1,11 +1,13 @@
 package com.taskmanager.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -112,5 +114,40 @@ public class ProjectControllerTest {
         .andExpect(jsonPath("$.message").value("Project not found with id: 999"));
 
     verify(projectService, times(1)).getProject(999L);
+  }
+
+  @Test
+  void updateProject_ValidRequest_ReturnsOk() throws Exception {
+    // Arrange
+    when(projectService.updateProject(eq(1L), any(UpdateProjectRequest.class)))
+        .thenReturn(projectResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            put("/api/v1/projects/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(1));
+
+    verify(projectService, times(1)).updateProject(eq(1L), any(UpdateProjectRequest.class));
+  }
+
+  @Test
+  void updateProject_NonExistingId_ReturnsNotFound() throws Exception {
+    // Arrange
+    when(projectService.updateProject(eq(999L), any(UpdateProjectRequest.class)))
+        .thenThrow(new ResourceNotFoundException("Project not found with id: 999"));
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            put("/api/v1/projects/999")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+        .andExpect(status().isNotFound());
+
+    verify(projectService, times(1)).updateProject(eq(999L), any(UpdateProjectRequest.class));
   }
 }

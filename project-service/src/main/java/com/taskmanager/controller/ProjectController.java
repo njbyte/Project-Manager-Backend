@@ -2,6 +2,7 @@ package com.taskmanager.controller;
 
 import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.service.ProjectServiceImpl;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -11,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +33,13 @@ public class ProjectController {
   @GetMapping("/{id}")
   public ResponseEntity<ProjectResponse> getProjectById(@NotNull @PathVariable Long id) {
     ProjectResponse response = projectService.getProject(id);
+    return ResponseEntity.ok(response);
+  }
+
+  @PutMapping("/{id}")
+  public ResponseEntity<ProjectResponse> updateProject(
+      @NotNull @PathVariable Long id, @Valid @RequestBody UpdateProjectRequest request) {
+    ProjectResponse response = projectService.updateProject(id, request);
     return ResponseEntity.ok(response);
   }
 }
