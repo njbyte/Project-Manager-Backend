@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.TestPropertySource;
 
 @DataJpaTest
@@ -46,7 +48,7 @@ public class ProjectMemberTest {
     ProjectMember member = new ProjectMember(42L, project);
 
     // Act
-    ProjectMember saved = memberRepository.save(member);
+    memberRepository.save(member);
     entityManager.flush();
     entityManager.clear(); // Clear cache to force DB read
 
@@ -69,11 +71,15 @@ public class ProjectMemberTest {
     memberRepository.save(new ProjectMember(43L, project));
     entityManager.flush();
 
+    Pageable pageable = Pageable.ofSize(10);
+
     // ACt
-    List<ProjectMember> members = memberRepository.findByIdProjectId(project.getId());
+    Page<ProjectMember> members = memberRepository.findByIdProjectId(project.getId(), pageable);
 
     // Assert
-    assertEquals(2, members.size());
+    assertEquals(1, members.getTotalPages());
+    assertEquals(2, members.getTotalElements());
+    assertEquals(2, members.getContent().size());
   }
 
   @Test
@@ -88,11 +94,13 @@ public class ProjectMemberTest {
     memberRepository.save(new ProjectMember(42L, project2));
     entityManager.flush();
 
+    Pageable pageable = Pageable.ofSize(10);
     // Act
-    List<ProjectMember> projects = memberRepository.findByIdUserId(42L);
+    Page<ProjectMember> projects = memberRepository.findByIdUserId(42L, pageable);
 
     // Assert
-    assertEquals(2, projects.size());
+    assertEquals(2, projects.getContent().size());
+    assertEquals(1, projects.getTotalPages());
   }
 
   @Test
@@ -120,14 +128,15 @@ public class ProjectMemberTest {
     memberRepository.save(new ProjectMember(44L, project));
     entityManager.flush();
 
+    Pageable pageable = Pageable.ofSize(10);
     // Act
-    List<Long> userIds = memberRepository.findUserIdsByProjectId(project.getId());
+    Page<Long> userIds = memberRepository.findUserIdsByProjectId(project.getId(), pageable);
 
     // Assert
-    assertEquals(3, userIds.size());
-    assertTrue(userIds.contains(42L));
-    assertTrue(userIds.contains(43L));
-    assertTrue(userIds.contains(44L));
+    assertEquals(3, userIds.getContent().size());
+    assertTrue(userIds.getContent().contains(42L));
+    assertTrue(userIds.getContent().contains(43L));
+    assertTrue(userIds.getContent().contains(44L));
   }
 
   /**
@@ -144,13 +153,14 @@ public class ProjectMemberTest {
     project.addMember(43L);
     entityManager.flush();
 
+    Pageable pageable = Pageable.ofSize(10);
     // Act
     projectRepository.delete(project);
     entityManager.flush();
 
     // Assert
-    List<ProjectMember> members = memberRepository.findByIdProjectId(project.getId());
-    assertTrue(members.isEmpty());
+    Page<ProjectMember> members = memberRepository.findByIdProjectId(project.getId(), pageable);
+    assertTrue(members.getContent().isEmpty());
   }
 
   /**
@@ -167,6 +177,8 @@ public class ProjectMemberTest {
     project = projectRepository.save(project);
     entityManager.flush();
 
+    Pageable pageable = Pageable.ofSize(10);
+
     // When
     project.removeMember(42L);
     projectRepository.save(project);
@@ -174,7 +186,8 @@ public class ProjectMemberTest {
     entityManager.clear();
 
     // Then
-    List<ProjectMember> members = memberRepository.findByIdProjectId(project.getId());
+    List<ProjectMember> members =
+        memberRepository.findByIdProjectId(project.getId(), pageable).getContent();
     assertEquals(1, members.size());
     assertEquals(43, members.get(0).getUserId());
   }
