@@ -1,6 +1,7 @@
 package com.taskmanager.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -14,6 +15,6 @@ public class CreateProjectRequest {
 
   private String description;
 
-  @NotBlank(message = "Project owner id is required")
+  @NotNull(message = "Project owner id is required")
   private Long ownerId;
 }
