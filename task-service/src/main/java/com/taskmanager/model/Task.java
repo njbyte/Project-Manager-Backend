@@ -28,8 +28,11 @@ public class Task {
 
   @Column private String name;
 
-  /** override default VARCHAR(255) to avoid truncation or SQL errors */
-  @Column(name = "content", columnDefinition = "TEXT")
+  /**
+   * override default VARCHAR(255) to avoid truncation or SQL errors, not required since I use
+   * flyway and Hibernate = none
+   */
+  @Column(name = "content")
   private String content;
 
   /**
