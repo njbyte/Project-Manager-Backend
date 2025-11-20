@@ -4,8 +4,11 @@ import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.service.TaskServiceImp;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +24,12 @@ public class TaskController {
   public ResponseEntity<TaskResponse> createTask(
       @Valid @RequestBody CreateTaskRequest createTaskDto) {
     TaskResponse taskResponse = taskService.createTask(createTaskDto);
+    return ResponseEntity.ok(taskResponse);
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<TaskResponse> getTaskById(@NotNull @PathVariable Long id) {
+    TaskResponse taskResponse = taskService.getTaskById(id);
     return ResponseEntity.ok(taskResponse);
   }
 }

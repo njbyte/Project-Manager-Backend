@@ -5,6 +5,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -105,5 +106,38 @@ public class TaskControllerTest {
         .andExpect(status().isBadRequest());
 
     verify(taskService, never()).createTask(any(CreateTaskRequest.class));
+  }
+
+  @Test
+  void getTaskById_ExistingId_ReturnsTaskResponse() throws Exception {
+    // Arrange
+    Long taskId = 1L;
+    when(taskService.getTaskById(taskId)).thenReturn(testResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/tasks/{id}", taskId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(testResponse.getId()))
+        .andExpect(jsonPath("$.name").value(testResponse.getName()))
+        .andExpect(jsonPath("$.content").value(testResponse.getContent()))
+        .andExpect(jsonPath("$.status").value(testResponse.getStatus().toString()))
+        .andExpect(jsonPath("$.userId").value(testResponse.getUserId()))
+        .andExpect(jsonPath("$.projectId").value(testResponse.getProjectId()));
+
+    verify(taskService, times(1)).getTaskById(taskId);
+  }
+
+  @Test
+  void getTaskById_NonExistingId_ReturnsNotFound() throws Exception {
+    // Arrange
+    Long taskId = 999L;
+    when(taskService.getTaskById(taskId))
+        .thenThrow(new com.taskmanager.exception.ResourceNotFoundException("Task not found"));
+
+    // Act & Assert
+    mockMvc.perform(get("/api/v1/tasks/{id}", taskId)).andExpect(status().isNotFound());
+
+    verify(taskService, times(1)).getTaskById(taskId);
   }
 }

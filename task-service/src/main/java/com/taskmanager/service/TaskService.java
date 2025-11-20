@@ -5,4 +5,6 @@ import com.taskmanager.dto.TaskResponse;
 
 public interface TaskService {
   TaskResponse createTask(CreateTaskRequest taskResponse);
+
+  TaskResponse getTaskById(Long id);
 }

@@ -2,6 +2,7 @@ package com.taskmanager.service;
 
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
@@ -21,5 +22,13 @@ public class TaskServiceImp implements TaskService {
     Task task = taskMapper.toEntity(taskRequest);
     Task savedTask = taskRepository.save(task);
     return taskMapper.toResponse(savedTask);
+  }
+
+  public TaskResponse getTaskById(Long id) {
+    Task task =
+        taskRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    return taskMapper.toResponse(task);
   }
 }

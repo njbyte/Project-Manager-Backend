@@ -10,10 +10,12 @@ import static org.mockito.Mockito.when;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.enums.TaskStatus;
+import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -92,5 +94,32 @@ public class TaskServiceImpUnitTest {
     CreateTaskRequest nullRequest = null;
     // Act & Assert
     assertThrows(IllegalArgumentException.class, () -> taskService.createTask(nullRequest));
+  }
+
+  @Test
+  void getTaskById_ExistingId_ReturnsTaskResponse() {
+    // Arrange
+    Long taskId = 1L;
+    when(taskRepository.findById(taskId)).thenReturn(Optional.ofNullable(testTask));
+    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+
+    // Act
+    TaskResponse response = taskService.getTaskById(taskId);
+
+    // Assert
+    assertNotNull(response);
+    assertEquals(testTask.getId(), response.getId());
+    assertEquals(testTask.getName(), response.getName());
+    verify(taskRepository, times(1)).findById(taskId);
+    verify(taskMapper, times(1)).toResponse(testTask);
+  }
+
+  @Test
+  void getTaskById_NonExistingId_ThrowsException() {
+    // Arrange
+    Long taskId = 2L;
+    when(taskRepository.findById(taskId)).thenReturn(Optional.empty());
+    // Act & Assert
+    assertThrows(ResourceNotFoundException.class, () -> taskService.getTaskById(taskId));
   }
 }
