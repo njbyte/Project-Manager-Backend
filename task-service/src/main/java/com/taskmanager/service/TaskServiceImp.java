@@ -3,6 +3,7 @@ package com.taskmanager.service;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
+import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
@@ -57,5 +58,17 @@ public class TaskServiceImp implements TaskService {
       throw new ResourceNotFoundException("Task not found with id: " + id);
     }
     taskRepository.deleteById(id);
+  }
+
+  @Override
+  @Transactional
+  public TaskResponse updateTaskStatus(Long id, TaskStatus status) {
+    Task task =
+        taskRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    task.setStatus(status);
+    Task updatedTask = taskRepository.save(task);
+    return taskMapper.toResponse(updatedTask);
   }
 }

@@ -3,6 +3,7 @@ package com.taskmanager.controller;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
+import com.taskmanager.dto.UpdateTaskStatusRequest;
 import com.taskmanager.service.TaskServiceImp;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -10,6 +11,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -47,5 +49,12 @@ public class TaskController {
   public ResponseEntity<Void> deleteTask(@NotNull @PathVariable Long id) {
     taskService.deleteTask(id);
     return ResponseEntity.noContent().build();
+  }
+
+  @PatchMapping("/{id}/status")
+  public ResponseEntity<TaskResponse> updateTaskStatus(
+      @NotNull @PathVariable Long id, @NotNull @RequestBody UpdateTaskStatusRequest requestStatus) {
+    TaskResponse taskResponse = taskService.updateTaskStatus(id, requestStatus.getStatus());
+    return ResponseEntity.ok(taskResponse);
   }
 }

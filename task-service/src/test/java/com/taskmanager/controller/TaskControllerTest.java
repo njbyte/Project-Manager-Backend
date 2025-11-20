@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -19,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
+import com.taskmanager.dto.UpdateTaskStatusRequest;
 import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.model.Task;
@@ -214,5 +216,24 @@ public class TaskControllerTest {
     mockMvc.perform(delete("/api/v1/tasks/999")).andExpect(status().isNotFound());
 
     verify(taskService, times(1)).deleteTask(999L);
+  }
+
+  @Test
+  void updateTaskStatus_ValidRequest_ReturnsOk() throws Exception {
+    // Arrange
+    UpdateTaskStatusRequest statusRequest = new UpdateTaskStatusRequest(TaskStatus.DONE);
+    when(taskService.updateTaskStatus(1L, TaskStatus.DONE)).thenReturn(testResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            patch("/api/v1/tasks/1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(statusRequest)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(1))
+        .andExpect(jsonPath("$.status").value(TaskStatus.TODO.toString()));
+
+    verify(taskService, times(1)).updateTaskStatus(1L, TaskStatus.DONE);
   }
 }

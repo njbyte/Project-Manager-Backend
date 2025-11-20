@@ -192,4 +192,21 @@ public class TaskServiceImpUnitTest {
     verify(taskRepository, times(1)).existsById(999L);
     verify(taskRepository, never()).deleteById(anyLong());
   }
+
+  @Test
+  void updateTaskStatus_ExistingId_ReturnsUpdatedTask() {
+    // Given
+    when(taskRepository.findById(1L)).thenReturn(Optional.of(testTask));
+    when(taskRepository.save(testTask)).thenReturn(testTask);
+    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+
+    // When
+    TaskResponse response = taskService.updateTaskStatus(1L, TaskStatus.DONE);
+
+    // Then
+    assertNotNull(response);
+    verify(taskRepository, times(1)).findById(1L);
+    verify(taskRepository, times(1)).save(testTask);
+    verify(taskMapper, times(1)).toResponse(testTask);
+  }
 }
