@@ -1,6 +1,8 @@
 package com.taskmanager.controller;
 
+import com.taskmanager.dto.AddMemberRequest;
 import com.taskmanager.dto.CreateProjectRequest;
+import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.service.ProjectServiceImpl;
@@ -48,5 +50,12 @@ public class ProjectController {
   public ResponseEntity<Void> deleteProject(@PathVariable Long id) {
     projectService.deleteProject(id);
     return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/{id}/members")
+  public ResponseEntity<ProjectMemberResponse> addMember(
+      @PathVariable Long id, @Valid @RequestBody AddMemberRequest request) {
+    ProjectMemberResponse response = projectService.addMember(id, request.getUserId());
+    return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 }

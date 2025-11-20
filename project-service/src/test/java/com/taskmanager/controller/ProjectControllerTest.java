@@ -15,9 +15,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.taskmanager.dto.AddMemberRequest;
 import com.taskmanager.dto.CreateProjectRequest;
+import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.UpdateProjectRequest;
+import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.GlobalExceptionHandler;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.service.ProjectServiceImpl;
@@ -176,5 +179,44 @@ public class ProjectControllerTest {
     mockMvc.perform(delete("/api/v1/projects/999")).andExpect(status().isNotFound());
 
     verify(projectService, times(1)).deleteProject(999L);
+  }
+
+  @Test
+  void addMember_ValidRequest_ReturnsCreated() throws Exception {
+    // Arrange
+    AddMemberRequest request = new AddMemberRequest(2L);
+    ProjectMemberResponse memberResponse = new ProjectMemberResponse(2L, 1L, LocalDateTime.now());
+    when(projectService.addMember(1L, 2L)).thenReturn(memberResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            post("/api/v1/projects/1/members")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.userId").value(2))
+        .andExpect(jsonPath("$.projectId").value(1));
+
+    verify(projectService, times(1)).addMember(1L, 2L);
+  }
+
+  @Test
+  void addMember_AlreadyExists_ReturnsConflict() throws Exception {
+    // Arrange
+    AddMemberRequest request = new AddMemberRequest(2L);
+    when(projectService.addMember(1L, 2L))
+        .thenThrow(new ConflictException("User 2 is already a member of project 1"));
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            post("/api/v1/projects/1/members")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("User 2 is already a member of project 1"));
+
+    verify(projectService, times(1)).addMember(1L, 2L);
   }
 }
