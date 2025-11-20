@@ -8,7 +8,14 @@ import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,5 +77,28 @@ public class TaskServiceImp implements TaskService {
     task.setStatus(status);
     Task updatedTask = taskRepository.save(task);
     return taskMapper.toResponse(updatedTask);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Page<TaskResponse> getTasks(
+      Long userId, Long projectId, TaskStatus status, Pageable pageable) {
+    Specification<Task> specification =
+        (root, query, cb) -> {
+          List<Predicate> predicates = new ArrayList<>();
+          if (userId != null) {
+            predicates.add(cb.equal(root.get("userId"), userId));
+          }
+          if (projectId != null) {
+            predicates.add(cb.equal(root.get("projectId"), projectId));
+          }
+          if (status != null) {
+            predicates.add(cb.equal(root.get("status"), status));
+          }
+          return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), 10, pageable.getSort());
+    Page<Task> taskPage = taskRepository.findAll(specification, fixedPageable);
+    return taskPage.map(taskMapper::toResponse);
   }
 }

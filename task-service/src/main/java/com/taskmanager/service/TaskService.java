@@ -4,6 +4,8 @@ import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface TaskService {
   TaskResponse createTask(CreateTaskRequest taskResponse);
@@ -15,4 +17,7 @@ public interface TaskService {
   void deleteTask(Long id);
 
   TaskResponse updateTaskStatus(Long id, TaskStatus status);
+
+  public Page<TaskResponse> getTasks(
+      Long userId, Long projectId, TaskStatus status, Pageable pageable);
 }

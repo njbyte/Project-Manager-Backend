@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -20,13 +21,20 @@ import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 @ExtendWith(MockitoExtension.class)
 public class TaskServiceImpUnitTest {
@@ -208,5 +216,55 @@ public class TaskServiceImpUnitTest {
     verify(taskRepository, times(1)).findById(1L);
     verify(taskRepository, times(1)).save(testTask);
     verify(taskMapper, times(1)).toResponse(testTask);
+  }
+
+  @Test
+  void getTasks_WithFilters_ReturnsPageOfTaskResponses() {
+    // Arrange
+    Long userId = 1L;
+    Long projectId = 1L;
+    TaskStatus status = TaskStatus.TODO;
+    Pageable pageable = PageRequest.of(0, 10);
+
+    Page<Task> taskPage = new PageImpl<>(List.of(testTask));
+    /**
+     * Use ArgumentMatchers.<Specification<Task>>any() because warnings are occurring because
+     * any(Specification.class) returns a raw Specification type without the generic <Task>
+     * parameter
+     */
+    when(taskRepository.findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable)))
+        .thenReturn(taskPage);
+    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+
+    // Act
+    Page<TaskResponse> result = taskService.getTasks(userId, projectId, status, pageable);
+    // Assert
+    assertNotNull(result);
+    assertEquals(1, result.getTotalElements());
+    assertEquals(testResponse.getName(), result.getContent().get(0).getName());
+
+    verify(taskRepository, times(1))
+        .findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable));
+    verify(taskMapper, times(1)).toResponse(testTask);
+  }
+
+  @Test
+  void getTasks_NoFilters_ReturnsAllTasks() {
+    // Arrange
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<Task> taskPage = new PageImpl<>(List.of(testTask));
+
+    when(taskRepository.findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable)))
+        .thenReturn(taskPage);
+    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+
+    // Act
+    Page<TaskResponse> result = taskService.getTasks(null, null, null, pageable);
+
+    // Assert
+    assertNotNull(result);
+    assertEquals(1, result.getTotalElements());
+    verify(taskRepository, times(1))
+        .findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable));
   }
 }

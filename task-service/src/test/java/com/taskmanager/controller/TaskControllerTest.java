@@ -26,10 +26,16 @@ import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.model.Task;
 import com.taskmanager.service.TaskServiceImp;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -235,5 +241,66 @@ public class TaskControllerTest {
         .andExpect(jsonPath("$.status").value(TaskStatus.TODO.toString()));
 
     verify(taskService, times(1)).updateTaskStatus(1L, TaskStatus.DONE);
+  }
+
+  @Test
+  void getTasks_WithParams_ReturnsPagedResponse() throws Exception {
+    // Arrange
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<TaskResponse> pageResponse = new PageImpl<>(List.of(testResponse), pageable, 1);
+
+    when(taskService.getTasks(eq(1L), eq(1L), eq(TaskStatus.TODO), any(Pageable.class)))
+        .thenReturn(pageResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            get("/api/v1/tasks")
+                .param("userId", "1")
+                .param("projectId", "1")
+                .param("status", "TODO")
+                .param("page", "0")
+                .param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(testResponse.getId()))
+        .andExpect(jsonPath("$.content[0].name").value(testResponse.getName()))
+        .andExpect(jsonPath("$.totalElements").value(1));
+
+    verify(taskService, times(1))
+        .getTasks(eq(1L), eq(1L), eq(TaskStatus.TODO), any(Pageable.class));
+  }
+
+  @Test
+  void getTasks_NoParams_ReturnsDefaultPage() throws Exception {
+    // Arrange
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<TaskResponse> pageResponse = new PageImpl<>(List.of(testResponse), pageable, 1);
+
+    // When no params are sent, nulls are passed to service
+    when(taskService.getTasks(eq(null), eq(null), eq(null), any(Pageable.class)))
+        .thenReturn(pageResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/tasks"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(testResponse.getId()));
+
+    verify(taskService, times(1)).getTasks(eq(null), eq(null), eq(null), any(Pageable.class));
+  }
+
+  @Test
+  void getTasks_EmptyResult_ReturnsEmptyPage() throws Exception {
+    // Arrange
+    Page<TaskResponse> emptyPage = new PageImpl<>(Collections.emptyList());
+
+    when(taskService.getTasks(any(), any(), any(), any(Pageable.class))).thenReturn(emptyPage);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/tasks").param("userId", "999")) // User with no tasks
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(0));
   }
 }
