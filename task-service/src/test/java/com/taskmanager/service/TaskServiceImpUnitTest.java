@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -165,5 +166,30 @@ public class TaskServiceImpUnitTest {
         ResourceNotFoundException.class, () -> taskService.updateTask(999L, updateRequest));
     verify(taskRepository, times(1)).findById(999L);
     verify(taskRepository, never()).save(any(Task.class));
+  }
+
+  @Test
+  void deleteTask_ExistingId_DeletesTask() {
+    // Arrange
+    when(taskRepository.existsById(1L)).thenReturn(true);
+    doNothing().when(taskRepository).deleteById(1L);
+
+    // Act
+    taskService.deleteTask(1L);
+
+    // Assert
+    verify(taskRepository, times(1)).existsById(1L);
+    verify(taskRepository, times(1)).deleteById(1L);
+  }
+
+  @Test
+  void deleteTask_NonExistingId_ThrowsResourceNotFoundException() {
+    // Arrange
+    when(taskRepository.existsById(999L)).thenReturn(false);
+
+    // Act & Assert
+    assertThrows(ResourceNotFoundException.class, () -> taskService.deleteTask(999L));
+    verify(taskRepository, times(1)).existsById(999L);
+    verify(taskRepository, never()).deleteById(anyLong());
   }
 }

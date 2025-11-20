@@ -2,10 +2,13 @@ package com.taskmanager.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -187,5 +190,29 @@ public class TaskControllerTest {
         .andExpect(status().isNotFound());
 
     verify(taskService, times(1)).updateTask(eq(999L), any(UpdateTaskRequest.class));
+  }
+
+  @Test
+  void deleteTask_ExistingId_ReturnsNoContent() throws Exception {
+    // Arrange
+    doNothing().when(taskService).deleteTask(1L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/tasks/1")).andExpect(status().isNoContent());
+
+    verify(taskService, times(1)).deleteTask(1L);
+  }
+
+  @Test
+  void deleteTask_NonExistingId_ReturnsNotFound() throws Exception {
+    // Arrange
+    doThrow(new ResourceNotFoundException("Task not found with id: 999"))
+        .when(taskService)
+        .deleteTask(999L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/tasks/999")).andExpect(status().isNotFound());
+
+    verify(taskService, times(1)).deleteTask(999L);
   }
 }

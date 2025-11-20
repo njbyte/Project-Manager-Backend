@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,5 +41,11 @@ public class TaskController {
       @NotNull @PathVariable Long id, @Valid @RequestBody UpdateTaskRequest updateTaskDto) {
     TaskResponse taskResponse = taskService.updateTask(id, updateTaskDto);
     return ResponseEntity.ok(taskResponse);
+  }
+
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> deleteTask(@NotNull @PathVariable Long id) {
+    taskService.deleteTask(id);
+    return ResponseEntity.noContent().build();
   }
 }

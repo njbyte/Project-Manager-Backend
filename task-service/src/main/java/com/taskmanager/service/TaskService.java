@@ -10,4 +10,6 @@ public interface TaskService {
   TaskResponse getTaskById(Long id);
 
   TaskResponse updateTask(Long id, UpdateTaskRequest taskRequest);
+
+  void deleteTask(Long id);
 }

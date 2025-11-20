@@ -49,4 +49,13 @@ public class TaskServiceImp implements TaskService {
     Task updatedTask = taskRepository.save(task);
     return taskMapper.toResponse(updatedTask);
   }
+
+  @Override
+  @Transactional
+  public void deleteTask(Long id) {
+    if (!taskRepository.existsById(id)) {
+      throw new ResourceNotFoundException("Task not found with id: " + id);
+    }
+    taskRepository.deleteById(id);
+  }
 }
