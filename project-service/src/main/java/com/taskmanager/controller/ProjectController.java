@@ -58,4 +58,10 @@ public class ProjectController {
     ProjectMemberResponse response = projectService.addMember(id, request.getUserId());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
+
+  @DeleteMapping("/{id}/members/{userId}")
+  public ResponseEntity<Void> removeMember(@PathVariable Long id, @PathVariable Long userId) {
+    projectService.removeMember(id, userId);
+    return ResponseEntity.noContent().build();
+  }
 }

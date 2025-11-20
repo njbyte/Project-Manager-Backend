@@ -219,4 +219,28 @@ public class ProjectControllerTest {
 
     verify(projectService, times(1)).addMember(1L, 2L);
   }
+
+  @Test
+  void removeMember_ExistingMember_ReturnsNoContent() throws Exception {
+    // Assert
+    doNothing().when(projectService).removeMember(1L, 2L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/projects/1/members/2")).andExpect(status().isNoContent());
+
+    verify(projectService, times(1)).removeMember(1L, 2L);
+  }
+
+  @Test
+  void removeMember_NonExistingMember_ReturnsNotFound() throws Exception {
+    // Assert
+    doThrow(new ResourceNotFoundException("User 999 is not a member of project 1"))
+        .when(projectService)
+        .removeMember(1L, 999L);
+
+    // Act & Assert
+    mockMvc.perform(delete("/api/v1/projects/1/members/999")).andExpect(status().isNotFound());
+
+    verify(projectService, times(1)).removeMember(1L, 999L);
+  }
 }
