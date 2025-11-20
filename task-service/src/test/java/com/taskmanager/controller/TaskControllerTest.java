@@ -1,0 +1,109 @@
+package com.taskmanager.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.taskmanager.dto.CreateTaskRequest;
+import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.enums.TaskStatus;
+import com.taskmanager.model.Task;
+import com.taskmanager.service.TaskServiceImp;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(TaskController.class)
+public class TaskControllerTest {
+  @Autowired private MockMvc mockMvc;
+  @Autowired private ObjectMapper objectMapper;
+  @MockitoBean private TaskServiceImp taskService;
+
+  private CreateTaskRequest createRequest;
+  private TaskResponse testResponse;
+  private Task testTask;
+
+  @BeforeEach
+  void setUp() {
+    LocalDateTime now = LocalDateTime.now();
+    testTask =
+        Task.builder()
+            .id(1L)
+            .name("Test Task")
+            .content("This is a test task")
+            .status(TaskStatus.TODO)
+            .userId(1L)
+            .projectId(1L)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+
+    createRequest =
+        CreateTaskRequest.builder()
+            .name("Test Task")
+            .content("This is a test task")
+            .status(TaskStatus.TODO)
+            .userId(1L)
+            .projectId(1L)
+            .build();
+    testResponse =
+        TaskResponse.builder()
+            .id(1L)
+            .name("Test Task")
+            .content("This is a test task")
+            .status(TaskStatus.TODO)
+            .userId(1L)
+            .projectId(1L)
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+  }
+
+  @Test
+  public void createTask_ValidRequest_ReturnsCreated() throws Exception {
+    // Arrange
+    when(taskService.createTask(createRequest)).thenReturn(testResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            post("/api/v1/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(createRequest)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(testResponse.getId()))
+        .andExpect(jsonPath("$.name").value(testResponse.getName()))
+        .andExpect(jsonPath("$.content").value(testResponse.getContent()))
+        .andExpect(jsonPath("$.status").value(testResponse.getStatus().toString()))
+        .andExpect(jsonPath("$.userId").value(testResponse.getUserId()))
+        .andExpect(jsonPath("$.projectId").value(testResponse.getProjectId()));
+
+    verify(taskService, times(1)).createTask(any(CreateTaskRequest.class));
+  }
+
+  @Test
+  public void createTask_InvalidRequest_ReturnsBadRequest() throws Exception {
+    // Arrange
+    CreateTaskRequest invalidRequest = new CreateTaskRequest(); // Missing required fields
+    // Act & Assert
+    mockMvc
+        .perform(
+            post("/api/v1/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(invalidRequest)))
+        .andExpect(status().isBadRequest());
+
+    verify(taskService, never()).createTask(any(CreateTaskRequest.class));
+  }
+}
