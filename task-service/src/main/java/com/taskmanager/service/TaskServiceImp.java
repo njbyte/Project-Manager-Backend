@@ -2,12 +2,14 @@ package com.taskmanager.service;
 
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @AllArgsConstructor
@@ -15,6 +17,8 @@ public class TaskServiceImp implements TaskService {
   private TaskRepository taskRepository;
   private TaskMapper taskMapper;
 
+  @Override
+  @Transactional
   public TaskResponse createTask(CreateTaskRequest taskRequest) {
     if (taskRequest == null) {
       throw new IllegalArgumentException("Task request cannot be null");
@@ -24,11 +28,25 @@ public class TaskServiceImp implements TaskService {
     return taskMapper.toResponse(savedTask);
   }
 
+  @Override
+  @Transactional
   public TaskResponse getTaskById(Long id) {
     Task task =
         taskRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
     return taskMapper.toResponse(task);
+  }
+
+  @Override
+  @Transactional
+  public TaskResponse updateTask(Long id, UpdateTaskRequest request) {
+    Task task =
+        taskRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    taskMapper.updateEntityFromRequest(request, task);
+    Task updatedTask = taskRepository.save(task);
+    return taskMapper.toResponse(updatedTask);
   }
 }

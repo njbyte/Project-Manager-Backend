@@ -2,9 +2,12 @@ package com.taskmanager.service;
 
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.dto.UpdateTaskRequest;
 
 public interface TaskService {
   TaskResponse createTask(CreateTaskRequest taskResponse);
 
   TaskResponse getTaskById(Long id);
+
+  TaskResponse updateTask(Long id, UpdateTaskRequest taskRequest);
 }

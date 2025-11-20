@@ -3,12 +3,16 @@ package com.taskmanager.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.mapper.TaskMapper;
@@ -31,6 +35,7 @@ public class TaskServiceImpUnitTest {
 
   private CreateTaskRequest createRequest;
   private TaskResponse testResponse;
+  private UpdateTaskRequest updateRequest;
   private Task testTask;
 
   @BeforeEach
@@ -66,6 +71,14 @@ public class TaskServiceImpUnitTest {
             .projectId(1L)
             .createdAt(now)
             .updatedAt(now)
+            .build();
+    updateRequest =
+        UpdateTaskRequest.builder()
+            .name("Updated Task")
+            .content("This is an updated test task")
+            .status(TaskStatus.IN_PROGRESS)
+            .userId(2L)
+            .projectId(2L)
             .build();
   }
 
@@ -121,5 +134,36 @@ public class TaskServiceImpUnitTest {
     when(taskRepository.findById(taskId)).thenReturn(Optional.empty());
     // Act & Assert
     assertThrows(ResourceNotFoundException.class, () -> taskService.getTaskById(taskId));
+  }
+
+  @Test
+  void updateTask_ExistingId_ReturnsUpdatedTaskResponse() {
+    // Arrange
+    when(taskRepository.findById(1L)).thenReturn(Optional.of(testTask));
+    doNothing().when(taskMapper).updateEntityFromRequest(updateRequest, testTask);
+    when(taskRepository.save(testTask)).thenReturn(testTask);
+    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+
+    // Act
+    TaskResponse response = taskService.updateTask(1L, updateRequest);
+
+    // ASsert
+    assertNotNull(response);
+    verify(taskRepository, times(1)).findById(1L);
+    verify(taskMapper, times(1)).updateEntityFromRequest(updateRequest, testTask);
+    verify(taskRepository, times(1)).save(testTask);
+    verify(taskMapper, times(1)).toResponse(testTask);
+  }
+
+  @Test
+  void updateTask_NonExistingId_ThrowsResourceNotFoundException() {
+    // Arrange
+    when(taskRepository.findById(999L)).thenReturn(Optional.empty());
+
+    // Act & Assert
+    assertThrows(
+        ResourceNotFoundException.class, () -> taskService.updateTask(999L, updateRequest));
+    verify(taskRepository, times(1)).findById(999L);
+    verify(taskRepository, never()).save(any(Task.class));
   }
 }

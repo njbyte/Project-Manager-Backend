@@ -1,19 +1,23 @@
 package com.taskmanager.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
+import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.model.Task;
 import com.taskmanager.service.TaskServiceImp;
 import java.time.LocalDateTime;
@@ -34,6 +38,7 @@ public class TaskControllerTest {
   private CreateTaskRequest createRequest;
   private TaskResponse testResponse;
   private Task testTask;
+  private UpdateTaskRequest updateRequest;
 
   @BeforeEach
   void setUp() {
@@ -68,6 +73,15 @@ public class TaskControllerTest {
             .projectId(1L)
             .createdAt(now)
             .updatedAt(now)
+            .build();
+
+    updateRequest =
+        UpdateTaskRequest.builder()
+            .name("Updated Task")
+            .content("This is an updated task")
+            .status(TaskStatus.IN_PROGRESS)
+            .userId(2L)
+            .projectId(2L)
             .build();
   }
 
@@ -139,5 +153,39 @@ public class TaskControllerTest {
     mockMvc.perform(get("/api/v1/tasks/{id}", taskId)).andExpect(status().isNotFound());
 
     verify(taskService, times(1)).getTaskById(taskId);
+  }
+
+  @Test
+  void updateTask_ValidRequest_ReturnsOk() throws Exception {
+    // Arrange
+    when(taskService.updateTask(eq(1L), any(UpdateTaskRequest.class))).thenReturn(testResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            put("/api/v1/tasks/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(1));
+
+    verify(taskService, times(1)).updateTask(eq(1L), any(UpdateTaskRequest.class));
+  }
+
+  @Test
+  void updateTask_NonExistingId_ReturnsNotFound() throws Exception {
+    // Arrange
+    when(taskService.updateTask(eq(999L), any(UpdateTaskRequest.class)))
+        .thenThrow(new ResourceNotFoundException("Task not found with id: 999"));
+
+    // Act & ASsert
+    mockMvc
+        .perform(
+            put("/api/v1/tasks/999")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(updateRequest)))
+        .andExpect(status().isNotFound());
+
+    verify(taskService, times(1)).updateTask(eq(999L), any(UpdateTaskRequest.class));
   }
 }

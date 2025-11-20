@@ -2,6 +2,7 @@ package com.taskmanager.controller;
 
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskResponse;
+import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.service.TaskServiceImp;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +32,13 @@ public class TaskController {
   @GetMapping("/{id}")
   public ResponseEntity<TaskResponse> getTaskById(@NotNull @PathVariable Long id) {
     TaskResponse taskResponse = taskService.getTaskById(id);
+    return ResponseEntity.ok(taskResponse);
+  }
+
+  @PutMapping("/{id}")
+  public ResponseEntity<TaskResponse> updateTask(
+      @NotNull @PathVariable Long id, @Valid @RequestBody UpdateTaskRequest updateTaskDto) {
+    TaskResponse taskResponse = taskService.updateTask(id, updateTaskDto);
     return ResponseEntity.ok(taskResponse);
   }
 }
