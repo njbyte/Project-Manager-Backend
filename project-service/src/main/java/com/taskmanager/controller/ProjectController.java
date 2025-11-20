@@ -9,6 +9,9 @@ import com.taskmanager.service.ProjectServiceImpl;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -63,5 +66,12 @@ public class ProjectController {
   public ResponseEntity<Void> removeMember(@PathVariable Long id, @PathVariable Long userId) {
     projectService.removeMember(id, userId);
     return ResponseEntity.noContent().build();
+  }
+
+  @GetMapping("/{id}/members")
+  public ResponseEntity<Page<ProjectMemberResponse>> getProjectMembers(
+      @PathVariable Long id, @PageableDefault(size = 10, page = 0) Pageable pageable) {
+    Page<ProjectMemberResponse> members = projectService.getProjectMembers(id, pageable);
+    return ResponseEntity.ok(members);
   }
 }

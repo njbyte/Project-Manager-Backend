@@ -14,6 +14,7 @@ import com.taskmanager.repository.ProjectMemberRepository;
 import com.taskmanager.repository.ProjectRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -120,9 +121,9 @@ public class ProjectServiceImpl implements ProjectService {
     if (!projectRepository.existsById(projectId)) {
       throw new ResourceNotFoundException("Project not found with id: " + projectId);
     }
-
+    Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), 10, pageable.getSort());
     Page<ProjectMember> membersPage =
-        projectMemberRepository.findByIdProjectId(projectId, pageable);
+        projectMemberRepository.findByIdProjectId(projectId, fixedPageable);
     return membersPage.map(member -> projectMapper.toProjectMemberResponseDto(member));
   }
 }

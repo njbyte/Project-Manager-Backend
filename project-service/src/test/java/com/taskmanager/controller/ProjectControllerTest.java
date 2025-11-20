@@ -25,11 +25,15 @@ import com.taskmanager.exception.GlobalExceptionHandler;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.service.ProjectServiceImpl;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -222,7 +226,7 @@ public class ProjectControllerTest {
 
   @Test
   void removeMember_ExistingMember_ReturnsNoContent() throws Exception {
-    // Assert
+    // Arrange
     doNothing().when(projectService).removeMember(1L, 2L);
 
     // Act & Assert
@@ -233,7 +237,7 @@ public class ProjectControllerTest {
 
   @Test
   void removeMember_NonExistingMember_ReturnsNotFound() throws Exception {
-    // Assert
+    // Arrange
     doThrow(new ResourceNotFoundException("User 999 is not a member of project 1"))
         .when(projectService)
         .removeMember(1L, 999L);
@@ -242,5 +246,36 @@ public class ProjectControllerTest {
     mockMvc.perform(delete("/api/v1/projects/1/members/999")).andExpect(status().isNotFound());
 
     verify(projectService, times(1)).removeMember(1L, 999L);
+  }
+
+  @Test
+  void getProjectMembers_ValidRequest_ReturnsOk() throws Exception {
+    // Arrange
+    ProjectMemberResponse memberResponse = new ProjectMemberResponse(2L, 1L, LocalDateTime.now());
+    Page<ProjectMemberResponse> membersPage =
+        new PageImpl<>(List.of(memberResponse), PageRequest.of(0, 10), 1);
+    when(projectService.getProjectMembers(eq(1L), any())).thenReturn(membersPage);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/projects/1/members").param("page", "0").param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].userId").value(2))
+        .andExpect(jsonPath("$.content[0].projectId").value(1))
+        .andExpect(jsonPath("$.totalElements").value(1));
+
+    verify(projectService, times(1)).getProjectMembers(eq(1L), any());
+  }
+
+  @Test
+  void getProjectMembers_ProjectNotFound_ReturnsNotFound() throws Exception {
+    // Arrange
+    when(projectService.getProjectMembers(eq(999L), any()))
+        .thenThrow(new ResourceNotFoundException("Project not found with id: 999"));
+
+    // Act & Assert
+    mockMvc.perform(get("/api/v1/projects/999/members")).andExpect(status().isNotFound());
+
+    verify(projectService, times(1)).getProjectMembers(eq(999L), any());
   }
 }
