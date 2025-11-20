@@ -29,6 +29,7 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   @Transactional
   public ProjectResponse createProject(CreateProjectRequest request) {
+    // TODO: we should get the owner from authenticated user context when auth is implemented
     Project project = projectMapper.toEntity(request);
     project = projectRepository.save(project);
     return projectMapper.toProjectResponseDto(project);
