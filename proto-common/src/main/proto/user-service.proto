@@ -9,6 +9,7 @@ option java_package = "com.taskmanager.grpc";
 service UserServiceGrpc {
   // We use batch fetching to avoid the N+1 problem
   rpc GetUsersByIds (UserIdsRequest) returns (UserListResponse);
+  rpc UserExists (UserExistsRequest) returns (UserExistsResponse);
 }
 
 // Request: A list of IDs
@@ -27,4 +28,11 @@ message GrpcUserDto {
   string first_name = 2;
   string last_name = 3;
   string email = 4;
+}
+
+message UserExistsRequest {
+  int64 user_id = 1;
+}
+message UserExistsResponse {
+  bool exists = 1;
 }

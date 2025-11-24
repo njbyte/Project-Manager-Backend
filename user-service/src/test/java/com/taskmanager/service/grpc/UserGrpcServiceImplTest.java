@@ -1,10 +1,14 @@
 package com.taskmanager.service.grpc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.taskmanager.grpc.GrpcUserDto;
+import com.taskmanager.grpc.UserExistsRequest;
+import com.taskmanager.grpc.UserExistsResponse;
 import com.taskmanager.grpc.UserIdsRequest;
 import com.taskmanager.grpc.UserListResponse;
 import com.taskmanager.model.User;
@@ -22,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 public class UserGrpcServiceImplTest {
   @Mock private UserRepository userRepository;
   @Mock private StreamObserver<UserListResponse> responseObserver;
+  @Mock private StreamObserver<UserExistsResponse> responseObserverExists;
   @InjectMocks private UserGrpcServiceImpl userGrpcServiceImpl;
 
   @Test
@@ -64,5 +69,50 @@ public class UserGrpcServiceImplTest {
 
     assertEquals(2L, grpcUsers.get(1).getId());
     assertEquals("Jane", grpcUsers.get(1).getFirstName());
+  }
+
+  @Test
+  void userExists_ShouldReturnTrue_WhenUserExistsInDb() {
+    // Arrange
+    Long userId = 10L;
+    UserExistsRequest request = UserExistsRequest.newBuilder().setUserId(userId).build();
+
+    when(userRepository.existsById(userId)).thenReturn(true);
+
+    // Act
+    userGrpcServiceImpl.userExists(request, responseObserverExists);
+
+    // Assert
+    ArgumentCaptor<UserExistsResponse> responseCaptor =
+        ArgumentCaptor.forClass(UserExistsResponse.class);
+
+    // 1. Verify response was sent
+    verify(responseObserverExists).onNext(responseCaptor.capture());
+
+    // 2. Verify response content
+    assertTrue(responseCaptor.getValue().getExists());
+
+    // 3. Verify stream was completed
+    verify(responseObserverExists).onCompleted();
+  }
+
+  @Test
+  void userExists_ShouldReturnFalse_WhenUserDoesNotExistInDb() {
+    // Arrange
+    Long userId = 99L;
+    UserExistsRequest request = UserExistsRequest.newBuilder().setUserId(userId).build();
+
+    when(userRepository.existsById(userId)).thenReturn(false);
+
+    // Act
+    userGrpcServiceImpl.userExists(request, responseObserverExists);
+
+    // Assert
+    ArgumentCaptor<UserExistsResponse> responseCaptor =
+        ArgumentCaptor.forClass(UserExistsResponse.class);
+
+    verify(responseObserverExists).onNext(responseCaptor.capture());
+    assertFalse(responseCaptor.getValue().getExists());
+    verify(responseObserverExists).onCompleted();
   }
 }

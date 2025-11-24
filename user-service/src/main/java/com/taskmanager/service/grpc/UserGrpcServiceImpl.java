@@ -1,6 +1,8 @@
 package com.taskmanager.service.grpc;
 
 import com.taskmanager.grpc.GrpcUserDto;
+import com.taskmanager.grpc.UserExistsRequest;
+import com.taskmanager.grpc.UserExistsResponse;
 import com.taskmanager.grpc.UserIdsRequest;
 import com.taskmanager.grpc.UserListResponse;
 import com.taskmanager.grpc.UserServiceGrpcGrpc.UserServiceGrpcImplBase;
@@ -43,6 +45,15 @@ public class UserGrpcServiceImpl extends UserServiceGrpcImplBase {
     UserListResponse response = UserListResponse.newBuilder().addAllUsers(grpcUsers).build();
 
     // Send the response
+    responseObserver.onNext(response);
+    responseObserver.onCompleted();
+  }
+
+  @Override
+  public void userExists(
+      UserExistsRequest request, StreamObserver<UserExistsResponse> responseObserver) {
+    boolean exists = userRepository.existsById(request.getUserId());
+    UserExistsResponse response = UserExistsResponse.newBuilder().setExists(exists).build();
     responseObserver.onNext(response);
     responseObserver.onCompleted();
   }
