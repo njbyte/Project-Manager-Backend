@@ -19,6 +19,7 @@ import com.taskmanager.dto.AddMemberRequest;
 import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.GlobalExceptionHandler;
@@ -251,8 +252,9 @@ public class ProjectControllerTest {
   @Test
   void getProjectMembers_ValidRequest_ReturnsOk() throws Exception {
     // Arrange
-    ProjectMemberResponse memberResponse = new ProjectMemberResponse(2L, 1L, LocalDateTime.now());
-    Page<ProjectMemberResponse> membersPage =
+    RichProjectMembers memberResponse =
+        RichProjectMembers.builder().userId(2L).projectId(1L).addedAt(LocalDateTime.now()).build();
+    Page<RichProjectMembers> membersPage =
         new PageImpl<>(List.of(memberResponse), PageRequest.of(0, 10), 1);
     when(projectService.getProjectMembers(eq(1L), any())).thenReturn(membersPage);
 

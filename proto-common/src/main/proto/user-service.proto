@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package com.taskmanager.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.taskmanager.grpc";
+
+// The Interface
+service UserServiceGrpc {
+  // We use batch fetching to avoid the N+1 problem
+  rpc GetUsersByIds (UserIdsRequest) returns (UserListResponse);
+}
+
+// Request: A list of IDs
+message UserIdsRequest {
+  repeated int64 ids = 1;
+}
+
+// Response: A list of User details
+message UserListResponse {
+  repeated GrpcUserDto users = 1;
+}
+
+// The individual user data object
+message GrpcUserDto {
+  int64 id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+}

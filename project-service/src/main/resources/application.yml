@@ -34,3 +34,14 @@ eureka:
     #NOTE: Prefer IP address over hostname (recommended for containerized envs like Docker/K8s)
     # containers often have hostnames like "container_id.hostname" which are not resolvable
     prefer-ip-address: true
+grpc:
+  client:
+    # net.devh.boot.grpc does not allow you to set global settings directly under grpc.client
+    user-service:
+      # 1. Force Plaintext (Fixes the "160301" TLS error)
+      # It should not be used in production!
+      # We send data in plainntxt over the network which is not secure.
+      # TODO: Use TLS in production environments!
+      negotiation-type: plaintext
+      # 2. Tell it to read the gRPC port from Eureka metadata
+      address: "discovery:///user-service"

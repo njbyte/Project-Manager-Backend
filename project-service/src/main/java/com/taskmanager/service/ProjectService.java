@@ -3,6 +3,7 @@ package com.taskmanager.service;
 import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,5 +21,5 @@ public interface ProjectService {
 
   void removeMember(Long projectId, Long userId);
 
-  Page<ProjectMemberResponse> getProjectMembers(Long projectId, Pageable pageable);
+  Page<RichProjectMembers> getProjectMembers(Long projectId, Pageable pageable);
 }

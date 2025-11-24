@@ -1,0 +1,49 @@
+package com.taskmanager.service.grpc;
+
+import com.taskmanager.grpc.GrpcUserDto;
+import com.taskmanager.grpc.UserIdsRequest;
+import com.taskmanager.grpc.UserListResponse;
+import com.taskmanager.grpc.UserServiceGrpcGrpc.UserServiceGrpcImplBase;
+import com.taskmanager.model.User;
+import com.taskmanager.repository.UserRepository;
+import io.grpc.stub.StreamObserver;
+import java.util.List;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import net.devh.boot.grpc.server.service.GrpcService;
+
+@GrpcService // Marks this class as a gRPC server
+@RequiredArgsConstructor
+public class UserGrpcServiceImpl extends UserServiceGrpcImplBase {
+  private final UserRepository userRepository;
+
+  @Override
+  public void getUsersByIds(
+      UserIdsRequest request, StreamObserver<UserListResponse> responseObserver) {
+    // Extract list of IDs from the request
+    List<Long> ids = request.getIdsList().stream().map(Long::valueOf).collect(Collectors.toList());
+
+    // Fetch users from the repository
+    List<User> users = userRepository.findAllById(ids);
+
+    // Map entity to Proto Message
+    List<GrpcUserDto> grpcUsers =
+        users.stream()
+            .map(
+                user ->
+                    GrpcUserDto.newBuilder()
+                        .setId(user.getId())
+                        .setFirstName(user.getFirstName())
+                        .setLastName(user.getLastName())
+                        .setEmail(user.getEmail())
+                        .build())
+            .collect(Collectors.toList());
+
+    // Build the response
+    UserListResponse response = UserListResponse.newBuilder().addAllUsers(grpcUsers).build();
+
+    // Send the response
+    responseObserver.onNext(response);
+    responseObserver.onCompleted();
+  }
+}

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
@@ -12,12 +13,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.taskmanager.client.UserGrpcClient;
 import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.ResourceNotFoundException;
+import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.ProjectMapper;
 import com.taskmanager.model.Project;
 import com.taskmanager.model.ProjectMember;
@@ -25,7 +29,9 @@ import com.taskmanager.model.ProjectMemberId;
 import com.taskmanager.repository.ProjectMemberRepository;
 import com.taskmanager.repository.ProjectRepository;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +50,7 @@ class ProjectServiceImplTest {
   @Mock private ProjectRepository projectRepository;
   @Mock private ProjectMemberRepository projectMemberRepository;
   @Mock private ProjectMapper projectMapper;
+  @Mock private UserGrpcClient userGrpcClient;
   @InjectMocks private ProjectServiceImpl projectService;
 
   private Project testProject;
@@ -292,41 +299,63 @@ class ProjectServiceImplTest {
   }
 
   @Test
-  void getProjectMembers_ValidRequest_ReturnsPagedMembers() {
+  void getProjectMembers_ExistingProjectId_ReturnsMemberList() {
     // Arrange
-    Long projectId = 1L;
-    Pageable pageable = PageRequest.of(0, 10);
-    List<ProjectMember> members = List.of(testMember);
-    Page<ProjectMember> membersPage = new PageImpl<>(members, pageable, members.size());
+    Long userId = 20L;
+    Long userId2 = 30L;
 
-    when(projectRepository.existsById(projectId)).thenReturn(true);
-    when(projectMemberRepository.findByIdProjectId(projectId, pageable)).thenReturn(membersPage);
-    // FIX: Mock the mapper conversion to Member DTO for the page content
-    when(projectMapper.toProjectMemberResponseDto(any(ProjectMember.class)))
-        .thenReturn(testMemberResponse);
+    ProjectMember member1 = new ProjectMember(userId, testProject);
+    member1.setAddedAt(LocalDateTime.now());
+    ProjectMember member2 = new ProjectMember(userId2, testProject);
+    member2.setAddedAt(LocalDateTime.now());
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<ProjectMember> memberPage = new PageImpl<>(List.of(member1, member2), pageable, 2);
+
+    when(projectRepository.existsById(1L)).thenReturn(true);
+    when(projectMemberRepository.findByIdProjectId(1L, pageable)).thenReturn(memberPage);
+
+    GrpcUserDto grpcUser1 =
+        GrpcUserDto.newBuilder()
+            .setId(userId)
+            .setFirstName("John")
+            .setLastName("Doe")
+            .setEmail("john@test.com")
+            .build();
+
+    // Assume user 2 is missing in User Service (simulating deleted user)
+    Map<Long, GrpcUserDto> userMap = new HashMap<>();
+    userMap.put(userId, grpcUser1);
+
+    when(userGrpcClient.fetchUsersBatch(anyList())).thenReturn(userMap);
 
     // Act
-    Page<ProjectMemberResponse> response = projectService.getProjectMembers(projectId, pageable);
+    Page<RichProjectMembers> result = projectService.getProjectMembers(1L, pageable);
 
     // Assert
-    assertNotNull(response);
-    assertEquals(1, response.getTotalElements());
-    assertEquals(1, response.getContent().size());
-    assertEquals(testMember.getUserId(), response.getContent().get(0).getUserId());
-    verify(projectRepository, times(1)).existsById(projectId);
-    verify(projectMemberRepository, times(1)).findByIdProjectId(projectId, pageable);
+    assertEquals(2, result.getContent().size());
+    RichProjectMembers response1 =
+        result.stream().filter(r -> r.getUserId().equals(userId)).findFirst().orElseThrow();
+    assertEquals("John", response1.getFirstName());
+    assertEquals("Doe", response1.getLastName());
+
+    RichProjectMembers response2 =
+        result.stream().filter(r -> r.getUserId().equals(userId2)).findFirst().orElseThrow();
+    assertEquals("Unknown", response2.getFirstName());
+    assertEquals("User", response2.getLastName());
+    assertEquals("N/A", response2.getEmail());
   }
 
   @Test
-  void getProjectMembers_ProjectNotFound_ThrowsResourceNotFoundException() {
+  void getProjectMembers_ShouldThrowException_WhenProjectNotFound() {
     // Arrange
-    Pageable pageable = PageRequest.of(0, 10);
-    when(projectRepository.existsById(999L)).thenReturn(false);
+    Long projectId = 999L;
+    when(projectRepository.existsById(projectId)).thenReturn(false);
 
     // Act & Assert
     assertThrows(
-        ResourceNotFoundException.class, () -> projectService.getProjectMembers(999L, pageable));
-    verify(projectRepository, times(1)).existsById(999L);
-    verify(projectMemberRepository, never()).findByIdProjectId(anyLong(), any(Pageable.class));
+        ResourceNotFoundException.class,
+        () -> {
+          projectService.getProjectMembers(projectId, PageRequest.of(0, 10));
+        });
   }
 }

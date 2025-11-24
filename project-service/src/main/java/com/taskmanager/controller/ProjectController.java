@@ -4,6 +4,7 @@ import com.taskmanager.dto.AddMemberRequest;
 import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.service.ProjectServiceImpl;
 import jakarta.validation.Valid;
@@ -69,9 +70,9 @@ public class ProjectController {
   }
 
   @GetMapping("/{id}/members")
-  public ResponseEntity<Page<ProjectMemberResponse>> getProjectMembers(
+  public ResponseEntity<Page<RichProjectMembers>> getProjectMembers(
       @PathVariable Long id, @PageableDefault(size = 10, page = 0) Pageable pageable) {
-    Page<ProjectMemberResponse> members = projectService.getProjectMembers(id, pageable);
+    Page<RichProjectMembers> members = projectService.getProjectMembers(id, pageable);
     return ResponseEntity.ok(members);
   }
 }

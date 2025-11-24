@@ -1,17 +1,23 @@
 package com.taskmanager.service;
 
+import com.taskmanager.client.UserGrpcClient;
 import com.taskmanager.dto.CreateProjectRequest;
 import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
+import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.ResourceNotFoundException;
+import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.ProjectMapper;
 import com.taskmanager.model.Project;
 import com.taskmanager.model.ProjectMember;
 import com.taskmanager.model.ProjectMemberId;
 import com.taskmanager.repository.ProjectMemberRepository;
 import com.taskmanager.repository.ProjectRepository;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +31,7 @@ public class ProjectServiceImpl implements ProjectService {
   private ProjectRepository projectRepository;
   private ProjectMapper projectMapper;
   private ProjectMemberRepository projectMemberRepository;
+  private UserGrpcClient userGrpcClient;
 
   @Override
   @Transactional
@@ -118,13 +125,43 @@ public class ProjectServiceImpl implements ProjectService {
 
   @Override
   @Transactional(readOnly = true)
-  public Page<ProjectMemberResponse> getProjectMembers(Long projectId, Pageable pageable) {
+  public Page<RichProjectMembers> getProjectMembers(Long projectId, Pageable pageable) {
+
     if (!projectRepository.existsById(projectId)) {
       throw new ResourceNotFoundException("Project not found with id: " + projectId);
     }
     Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), 10, pageable.getSort());
     Page<ProjectMember> membersPage =
         projectMemberRepository.findByIdProjectId(projectId, fixedPageable);
-    return membersPage.map(member -> projectMapper.toProjectMemberResponseDto(member));
+
+    // Extract userIds
+    List<Long> userIds =
+        membersPage.stream().map(ProjectMember::getUserId).collect(Collectors.toList());
+
+    // 3. gRPC Call (One call for all members)
+    Map<Long, GrpcUserDto> userMap = userGrpcClient.fetchUsersBatch(userIds);
+
+    return membersPage.map(
+        member -> {
+          GrpcUserDto grpcUser = userMap.get(member.getUserId());
+          String firstName = "Unknown";
+          String lastName = "User";
+          String email = "N/A";
+
+          // Only extract data if the user actually exists in the map
+          if (grpcUser != null) {
+            firstName = grpcUser.getFirstName();
+            lastName = grpcUser.getLastName();
+            email = grpcUser.getEmail();
+          }
+          return RichProjectMembers.builder()
+              .projectId(member.getProjectId())
+              .userId(member.getUserId())
+              .firstName(firstName)
+              .lastName(lastName)
+              .email(email)
+              .addedAt(member.getAddedAt())
+              .build();
+        });
   }
 }
