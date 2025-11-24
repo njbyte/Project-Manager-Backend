@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package com.taskmanager.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.taskmanager.grpc";
+
+service ProjectServiceGrpc {
+  rpc CheckProjectMembership (ProjectMembershipRequest) returns (ProjectMembershipResponse);
+}
+
+message ProjectMembershipRequest {
+  int64 project_id = 1;
+  int64 user_id = 2;
+}
+
+message ProjectMembershipResponse {
+  bool is_member = 1;
+}
