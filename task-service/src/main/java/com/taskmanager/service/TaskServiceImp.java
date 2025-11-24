@@ -1,5 +1,6 @@
 package com.taskmanager.service;
 
+import com.taskmanager.client.ProjectGrpcClient;
 import com.taskmanager.client.UserGrpcClient;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.RichTaskResponse;
@@ -31,6 +32,7 @@ public class TaskServiceImp implements TaskService {
   private TaskRepository taskRepository;
   private TaskMapper taskMapper;
   private UserGrpcClient userGrpcClient;
+  private ProjectGrpcClient projectGrpcClient;
 
   @Override
   @Transactional
@@ -38,7 +40,18 @@ public class TaskServiceImp implements TaskService {
     if (taskRequest == null) {
       throw new IllegalArgumentException("Task request cannot be null");
     }
-    // TODO: Validate userId and projectId existence via gRPC calls
+    if (!userGrpcClient.userExists(taskRequest.getUserId())) {
+      throw new ResourceNotFoundException("User not found with id: " + taskRequest.getUserId());
+    }
+
+    if (!projectGrpcClient.isProjectMember(taskRequest.getProjectId(), taskRequest.getUserId())) {
+      throw new ResourceNotFoundException(
+          "User with id: "
+              + taskRequest.getUserId()
+              + " is not a member of project with id: "
+              + taskRequest.getProjectId());
+    }
+
     Task task = taskMapper.toEntity(taskRequest);
     Task savedTask = taskRepository.save(task);
     return taskMapper.toResponse(savedTask);

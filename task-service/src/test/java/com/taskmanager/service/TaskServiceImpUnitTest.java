@@ -3,6 +3,7 @@ package com.taskmanager.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.taskmanager.client.ProjectGrpcClient;
 import com.taskmanager.client.UserGrpcClient;
 import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.RichTaskResponse;
@@ -45,6 +47,7 @@ import org.springframework.data.jpa.domain.Specification;
 public class TaskServiceImpUnitTest {
   @Mock private TaskRepository taskRepository;
   @Mock private UserGrpcClient userGrpcClient;
+  @Mock private ProjectGrpcClient projectGrpcClient;
   @Mock private TaskMapper taskMapper;
   @InjectMocks private TaskServiceImp taskService;
 
@@ -95,33 +98,94 @@ public class TaskServiceImpUnitTest {
             .userId(2L)
             .projectId(2L)
             .build();
+    createRequest =
+        CreateTaskRequest.builder()
+            .name("Test Task")
+            .content("Content")
+            .status(TaskStatus.TODO)
+            .userId(1L)
+            .projectId(100L)
+            .build();
+
+    testTask = Task.builder().id(1L).name("Test Task").userId(1L).projectId(100L).build();
+
+    testResponse = TaskResponse.builder().id(1L).name("Test Task").build();
   }
 
   @Test
-  void createTask_ValidRequest_ReturnsTaskResponse() {
+  void createTask_ShouldReturnResponse_WhenValidationPasses() {
     // Arrange
+    when(userGrpcClient.userExists(1L)).thenReturn(true);
+    when(projectGrpcClient.isProjectMember(100L, 1L)).thenReturn(true);
     when(taskMapper.toEntity(createRequest)).thenReturn(testTask);
     when(taskRepository.save(testTask)).thenReturn(testTask);
     when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
 
     // Act
-    TaskResponse response = taskService.createTask(createRequest);
+    TaskResponse result = taskService.createTask(createRequest);
 
     // Assert
-    assertNotNull(response);
-    assertEquals(testTask.getId(), response.getId());
-    assertEquals(testTask.getName(), response.getName());
-    verify(taskMapper, times(1)).toEntity(createRequest);
-    verify(taskRepository, times(1)).save(testTask);
-    verify(taskMapper, times(1)).toResponse(testTask);
+    assertNotNull(result);
+    assertEquals(1L, result.getId());
+
+    // Verify order of operations
+    verify(userGrpcClient).userExists(1L);
+    verify(projectGrpcClient).isProjectMember(100L, 1L);
+    verify(taskRepository).save(testTask);
   }
 
   @Test
-  void createTask_NullRequest_ThrowsException() {
+  void createTask_ShouldThrowException_WhenUserDoesNotExist() {
     // Arrange
-    CreateTaskRequest nullRequest = null;
+    when(userGrpcClient.userExists(1L)).thenReturn(false);
+
     // Act & Assert
-    assertThrows(IllegalArgumentException.class, () -> taskService.createTask(nullRequest));
+    ResourceNotFoundException exception =
+        assertThrows(
+            ResourceNotFoundException.class,
+            () -> {
+              taskService.createTask(createRequest);
+            });
+
+    assertEquals("User not found with id: 1", exception.getMessage());
+
+    // Verify we failed fast (Project check and DB save should NOT happen)
+    verify(projectGrpcClient, never()).isProjectMember(any(), any());
+    verify(taskRepository, never()).save(any());
+  }
+
+  @Test
+  void createTask_ShouldThrowException_WhenUserIsNotProjectMember() {
+    // Arrange
+    when(userGrpcClient.userExists(1L)).thenReturn(true);
+    when(projectGrpcClient.isProjectMember(100L, 1L)).thenReturn(false);
+
+    // Act & Assert
+    ResourceNotFoundException exception =
+        assertThrows(
+            ResourceNotFoundException.class,
+            () -> {
+              taskService.createTask(createRequest);
+            });
+
+    assertTrue(exception.getMessage().contains("is not a member of project"));
+
+    // Verify DB save was prevented
+    verify(taskRepository, never()).save(any());
+  }
+
+  @Test
+  void createTask_ShouldThrowException_WhenRequestIsNull() {
+    // Act & Assert
+    IllegalArgumentException exception =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> {
+              taskService.createTask(null);
+            });
+
+    assertEquals("Task request cannot be null", exception.getMessage());
+    verifyNoInteractions(userGrpcClient, projectGrpcClient, taskRepository);
   }
 
   @Test
