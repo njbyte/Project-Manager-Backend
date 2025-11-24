@@ -1,6 +1,7 @@
 package com.taskmanager.controller;
 
 import com.taskmanager.dto.CreateTaskRequest;
+import com.taskmanager.dto.RichTaskResponse;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.dto.UpdateTaskStatusRequest;
@@ -64,12 +65,12 @@ public class TaskController {
   }
 
   @GetMapping
-  public ResponseEntity<Page<TaskResponse>> getTasks(
+  public ResponseEntity<Page<RichTaskResponse>> getTasks(
       @RequestParam(required = false) Long userId,
       @RequestParam(required = false) Long projectId,
       @RequestParam(required = false) TaskStatus status,
       @PageableDefault(size = 10, page = 0) Pageable pageable) {
-    Page<TaskResponse> tasks = taskService.getTasks(userId, projectId, status, pageable);
+    Page<RichTaskResponse> tasks = taskService.getTasks(userId, projectId, status, pageable);
     return ResponseEntity.ok(tasks);
   }
 }

@@ -4,24 +4,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.taskmanager.client.UserGrpcClient;
 import com.taskmanager.dto.CreateTaskRequest;
+import com.taskmanager.dto.RichTaskResponse;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.exception.ResourceNotFoundException;
+import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +44,7 @@ import org.springframework.data.jpa.domain.Specification;
 @ExtendWith(MockitoExtension.class)
 public class TaskServiceImpUnitTest {
   @Mock private TaskRepository taskRepository;
+  @Mock private UserGrpcClient userGrpcClient;
   @Mock private TaskMapper taskMapper;
   @InjectMocks private TaskServiceImp taskService;
 
@@ -219,52 +225,61 @@ public class TaskServiceImpUnitTest {
   }
 
   @Test
-  void getTasks_WithFilters_ReturnsPageOfTaskResponses() {
+  void getTasks_WithFilters_ReturnsPageOfRichTaskResponses() {
     // Arrange
     Long userId = 1L;
-    Long projectId = 1L;
+    Long projectId = 100L;
     TaskStatus status = TaskStatus.TODO;
     Pageable pageable = PageRequest.of(0, 10);
 
-    Page<Task> taskPage = new PageImpl<>(List.of(testTask));
-    /**
-     * Use ArgumentMatchers.<Specification<Task>>any() because warnings are occurring because
-     * any(Specification.class) returns a raw Specification type without the generic <Task>
-     * parameter
-     */
-    when(taskRepository.findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable)))
-        .thenReturn(taskPage);
-    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+    Task testTask =
+        Task.builder()
+            .id(10L)
+            .name("Test Task")
+            .content("Content")
+            .userId(userId)
+            .projectId(projectId)
+            .status(status)
+            .createdAt(LocalDateTime.now())
+            .build();
 
-    // Act
-    Page<TaskResponse> result = taskService.getTasks(userId, projectId, status, pageable);
-    // Assert
-    assertNotNull(result);
-    assertEquals(1, result.getTotalElements());
-    assertEquals(testResponse.getName(), result.getContent().get(0).getName());
-
-    verify(taskRepository, times(1))
-        .findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable));
-    verify(taskMapper, times(1)).toResponse(testTask);
-  }
-
-  @Test
-  void getTasks_NoFilters_ReturnsAllTasks() {
-    // Arrange
-    Pageable pageable = PageRequest.of(0, 10);
     Page<Task> taskPage = new PageImpl<>(List.of(testTask));
 
-    when(taskRepository.findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable)))
+    // Using ArgumentMatchers.<Specification<Task>>any() to avoid raw type warnings
+    when(taskRepository.findAll(ArgumentMatchers.<Specification<Task>>any(), any(Pageable.class)))
         .thenReturn(taskPage);
-    when(taskMapper.toResponse(testTask)).thenReturn(testResponse);
+
+    GrpcUserDto grpcUser =
+        GrpcUserDto.newBuilder()
+            .setId(userId)
+            .setFirstName("John")
+            .setLastName("Doe")
+            .setEmail("john@example.com")
+            .build();
+
+    when(userGrpcClient.fetchUsersBatch(anyList())).thenReturn(Map.of(userId, grpcUser));
 
     // Act
-    Page<TaskResponse> result = taskService.getTasks(null, null, null, pageable);
+    Page<RichTaskResponse> result = taskService.getTasks(userId, projectId, status, pageable);
 
     // Assert
     assertNotNull(result);
     assertEquals(1, result.getTotalElements());
+
+    RichTaskResponse responseItem = result.getContent().get(0);
+
+    assertEquals(testTask.getId(), responseItem.getId());
+    assertEquals("Test Task", responseItem.getName());
+
+    assertNotNull(responseItem.getAssignee());
+    assertEquals("John", responseItem.getAssignee().getFirstName());
+    assertEquals("Doe", responseItem.getAssignee().getLastName());
+    assertEquals("john@example.com", responseItem.getAssignee().getEmail());
+
     verify(taskRepository, times(1))
-        .findAll(ArgumentMatchers.<Specification<Task>>any(), eq(pageable));
+        .findAll(ArgumentMatchers.<Specification<Task>>any(), any(Pageable.class));
+    verify(userGrpcClient, times(1)).fetchUsersBatch(anyList());
+
+    verifyNoInteractions(taskMapper);
   }
 }

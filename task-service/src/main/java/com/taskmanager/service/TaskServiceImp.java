@@ -1,18 +1,24 @@
 package com.taskmanager.service;
 
+import com.taskmanager.client.UserGrpcClient;
 import com.taskmanager.dto.CreateTaskRequest;
+import com.taskmanager.dto.RichTaskResponse;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.exception.ResourceNotFoundException;
+import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.TaskMapper;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -24,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskServiceImp implements TaskService {
   private TaskRepository taskRepository;
   private TaskMapper taskMapper;
+  private UserGrpcClient userGrpcClient;
 
   @Override
   @Transactional
@@ -31,6 +38,7 @@ public class TaskServiceImp implements TaskService {
     if (taskRequest == null) {
       throw new IllegalArgumentException("Task request cannot be null");
     }
+    // TODO: Validate userId and projectId existence via gRPC calls
     Task task = taskMapper.toEntity(taskRequest);
     Task savedTask = taskRepository.save(task);
     return taskMapper.toResponse(savedTask);
@@ -81,7 +89,7 @@ public class TaskServiceImp implements TaskService {
 
   @Override
   @Transactional(readOnly = true)
-  public Page<TaskResponse> getTasks(
+  public Page<RichTaskResponse> getTasks(
       Long userId, Long projectId, TaskStatus status, Pageable pageable) {
     Specification<Task> specification =
         (root, query, cb) -> {
@@ -99,6 +107,43 @@ public class TaskServiceImp implements TaskService {
         };
     Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), 10, pageable.getSort());
     Page<Task> taskPage = taskRepository.findAll(specification, fixedPageable);
-    return taskPage.map(taskMapper::toResponse);
+
+    List<Long> userIds =
+        taskPage.getContent().stream()
+            .map(Task::getUserId)
+            .filter(id -> id != null)
+            .collect(Collectors.toList());
+
+    Map<Long, GrpcUserDto> userMap = userGrpcClient.fetchUsersBatch(userIds);
+
+    List<RichTaskResponse> richResponses =
+        taskPage.getContent().stream()
+            .map(task -> mapToRichResponse(task, userMap.get(task.getUserId())))
+            .collect(Collectors.toList());
+
+    return new PageImpl<>(richResponses, fixedPageable, taskPage.getTotalElements());
+  }
+
+  private RichTaskResponse mapToRichResponse(Task task, GrpcUserDto userDto) {
+    RichTaskResponse.AssigneeDto assignee = null;
+
+    if (userDto != null) {
+      assignee =
+          RichTaskResponse.AssigneeDto.builder()
+              .id(userDto.getId())
+              .firstName(userDto.getFirstName())
+              .lastName(userDto.getLastName())
+              .email(userDto.getEmail())
+              .build();
+    }
+
+    return RichTaskResponse.builder()
+        .id(task.getId())
+        .name(task.getName())
+        .content(task.getContent())
+        .status(task.getStatus())
+        .createdAt(task.getCreatedAt())
+        .assignee(assignee)
+        .build();
   }
 }

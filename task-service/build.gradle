@@ -21,6 +21,12 @@ dependencies {
     
     // postgres
     runtimeOnly 'org.postgresql:postgresql'
+    
+    // Use the shared proto module
+    implementation project(':proto-common')
+    
+    // Enable gRPC Client
+    implementation 'net.devh:grpc-client-spring-boot-starter:3.1.0.RELEASE'
 }
 
 

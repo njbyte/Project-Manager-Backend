@@ -16,7 +16,6 @@ public class TaskResponse {
   String name;
   String content;
   TaskStatus status;
-  // TODO:  replace userId and projectId with UserResponse and ProjectResponse DTOs
   Long userId;
   Long projectId;
   LocalDateTime createdAt;

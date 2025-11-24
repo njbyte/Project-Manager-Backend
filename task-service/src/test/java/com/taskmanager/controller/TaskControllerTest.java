@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskmanager.dto.CreateTaskRequest;
+import com.taskmanager.dto.RichTaskResponse;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.dto.UpdateTaskStatusRequest;
@@ -247,7 +248,9 @@ public class TaskControllerTest {
   void getTasks_WithParams_ReturnsPagedResponse() throws Exception {
     // Arrange
     Pageable pageable = PageRequest.of(0, 10);
-    Page<TaskResponse> pageResponse = new PageImpl<>(List.of(testResponse), pageable, 1);
+    RichTaskResponse richResponse =
+        RichTaskResponse.builder().id(1L).name("Test Task").status(TaskStatus.TODO).build();
+    Page<RichTaskResponse> pageResponse = new PageImpl<>(List.of(richResponse), pageable, 1);
 
     when(taskService.getTasks(eq(1L), eq(1L), eq(TaskStatus.TODO), any(Pageable.class)))
         .thenReturn(pageResponse);
@@ -271,34 +274,66 @@ public class TaskControllerTest {
   }
 
   @Test
-  void getTasks_NoParams_ReturnsDefaultPage() throws Exception {
+  void getTasks_NoParams_ReturnsDefaultPageOfRichTasks() throws Exception {
     // Arrange
-    Pageable pageable = PageRequest.of(0, 10);
-    Page<TaskResponse> pageResponse = new PageImpl<>(List.of(testResponse), pageable, 1);
+    RichTaskResponse.AssigneeDto assignee =
+        RichTaskResponse.AssigneeDto.builder().id(1L).firstName("Jane").lastName("Doe").build();
 
-    // When no params are sent, nulls are passed to service
+    RichTaskResponse richResponse =
+        RichTaskResponse.builder()
+            .id(1L)
+            .name("Rich Task")
+            .status(TaskStatus.TODO)
+            .assignee(assignee)
+            .build();
+
+    Page<RichTaskResponse> pageResponse = new PageImpl<>(List.of(richResponse));
+
     when(taskService.getTasks(eq(null), eq(null), eq(null), any(Pageable.class)))
         .thenReturn(pageResponse);
 
     // Act & Assert
     mockMvc
-        .perform(get("/api/v1/tasks"))
+        .perform(get("/api/v1/tasks").contentType(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].id").value(testResponse.getId()));
+        .andExpect(jsonPath("$.content[0].id").value(1))
+        .andExpect(jsonPath("$.content[0].name").value("Rich Task"))
+        .andExpect(jsonPath("$.content[0].assignee.firstName").value("Jane"));
 
     verify(taskService, times(1)).getTasks(eq(null), eq(null), eq(null), any(Pageable.class));
   }
 
   @Test
+  void getTasks_WithFilters_ReturnsFilteredPage() throws Exception {
+    // Arrange
+    RichTaskResponse richResponse = RichTaskResponse.builder().id(2L).name("Filtered Task").build();
+
+    Page<RichTaskResponse> pageResponse = new PageImpl<>(List.of(richResponse));
+
+    when(taskService.getTasks(eq(99L), eq(50L), eq(TaskStatus.DONE), any(Pageable.class)))
+        .thenReturn(pageResponse);
+
+    // Act & Assert
+    mockMvc
+        .perform(
+            get("/api/v1/tasks")
+                .param("userId", "99")
+                .param("projectId", "50")
+                .param("status", "DONE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].name").value("Filtered Task"));
+  }
+
+  @Test
   void getTasks_EmptyResult_ReturnsEmptyPage() throws Exception {
     // Arrange
-    Page<TaskResponse> emptyPage = new PageImpl<>(Collections.emptyList());
+    Page<RichTaskResponse> emptyPage = new PageImpl<>(Collections.emptyList());
 
     when(taskService.getTasks(any(), any(), any(), any(Pageable.class))).thenReturn(emptyPage);
 
     // Act & Assert
     mockMvc
-        .perform(get("/api/v1/tasks").param("userId", "999")) // User with no tasks
+        .perform(get("/api/v1/tasks").param("userId", "999"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content").isEmpty())
         .andExpect(jsonPath("$.totalElements").value(0));

@@ -1,6 +1,7 @@
 package com.taskmanager.service;
 
 import com.taskmanager.dto.CreateTaskRequest;
+import com.taskmanager.dto.RichTaskResponse;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
@@ -18,6 +19,6 @@ public interface TaskService {
 
   TaskResponse updateTaskStatus(Long id, TaskStatus status);
 
-  public Page<TaskResponse> getTasks(
+  public Page<RichTaskResponse> getTasks(
       Long userId, Long projectId, TaskStatus status, Pageable pageable);
 }
