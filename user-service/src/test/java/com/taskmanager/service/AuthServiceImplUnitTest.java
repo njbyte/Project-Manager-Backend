@@ -4,7 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.taskmanager.dtos.*;
+import com.taskmanager.dtos.AuthResponseDto;
+import com.taskmanager.dtos.LoginRequestDto;
+import com.taskmanager.dtos.UserRequestDto;
+import com.taskmanager.dtos.UserResponseDto;
+import com.taskmanager.exceptions.EmailAlreadyExistsException;
+import com.taskmanager.exceptions.InvalidCredentialsException;
+import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
 import com.taskmanager.repository.UserRepository;
@@ -18,69 +24,90 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
-class UserServiceImpTest {
+class AuthServiceImplTest {
 
   @Mock private UserRepository userRepository;
   @Mock private UserMapper userMapper;
   @Mock private PasswordEncoder passwordEncoder;
   @Mock private JwtUtil jwtUtil;
 
-  @InjectMocks private AuthServiceImpl authSerivce;
+  @InjectMocks private AuthServiceImpl authService;
 
   @Test
-  void createUser_ShouldHashPassword() {
+  void createUser_ShouldSaveUser_WhenEmailIsUnique() {
     // Arrange
-    UserRequestDto request =
-        UserRequestDto.builder().email("test@test.com").passwordHash("rawPassword123").build();
-
-    User mappedUser = User.builder().passwordHash("rawPassword123").build();
-    User savedUser = User.builder().passwordHash("encoded_secret").build();
+    UserRequestDto req =
+        UserRequestDto.builder().email("test@test.com").passwordHash("rawPass").build();
+    User mappedUser = new User();
+    User savedUser = new User();
     savedUser.setId(1L);
 
-    when(userRepository.existsByEmail(any())).thenReturn(false);
-    when(userMapper.toUser(request)).thenReturn(mappedUser);
-    when(passwordEncoder.encode("rawPassword123")).thenReturn("encoded_secret");
-    when(userRepository.save(any(User.class))).thenReturn(savedUser);
+    when(userRepository.existsByEmail(req.getEmail())).thenReturn(false);
+    when(userMapper.toUser(req)).thenReturn(mappedUser);
+    when(passwordEncoder.encode("rawPass")).thenReturn("encodedPass");
+    when(userRepository.save(mappedUser)).thenReturn(savedUser);
     when(userMapper.toResponseDto(savedUser)).thenReturn(UserResponseDto.builder().id(1L).build());
 
     // Act
-    authSerivce.createUser(request);
+    authService.createUser(req);
 
     // Assert
-    // Verify that the encoder was actually called
-    verify(passwordEncoder).encode("rawPassword123");
-    // Verify that the user passed to save() has the encoded password
-    assertEquals("encoded_secret", savedUser.getPasswordHash());
+    verify(passwordEncoder).encode("rawPass");
+    verify(userRepository).save(mappedUser);
+    assertEquals("encodedPass", mappedUser.getPasswordHash());
   }
 
   @Test
-  void login_ShouldReturnToken_WhenCredentialsValid() {
+  void createUser_ShouldThrowException_WhenEmailExists() {
     // Arrange
-    LoginRequestDto loginReq = new LoginRequestDto("test@test.com", "rawPass");
-    User user = User.builder().id(1L).email("test@test.com").passwordHash("encodedPass").build();
-
-    when(userRepository.findByEmail(loginReq.getEmail())).thenReturn(Optional.of(user));
-    when(passwordEncoder.matches("rawPass", "encodedPass")).thenReturn(true);
-    when(jwtUtil.generateToken(1L, "test@test.com")).thenReturn("jwt_token_123");
-
-    // Act
-    AuthResponseDto response = authSerivce.login(loginReq);
-
-    // Assert
-    assertNotNull(response);
-    assertEquals("jwt_token_123", response.getToken());
-  }
-
-  @Test
-  void login_ShouldThrowException_WhenPasswordInvalid() {
-    // Arrange
-    LoginRequestDto loginReq = new LoginRequestDto("test@test.com", "wrongPass");
-    User user = User.builder().passwordHash("encodedPass").build();
-
-    when(userRepository.findByEmail(any())).thenReturn(Optional.of(user));
-    when(passwordEncoder.matches("wrongPass", "encodedPass")).thenReturn(false);
+    UserRequestDto req = UserRequestDto.builder().email("existing@test.com").build();
+    when(userRepository.existsByEmail(req.getEmail())).thenReturn(true);
 
     // Act & Assert
-    assertThrows(RuntimeException.class, () -> authSerivce.login(loginReq));
+    assertThrows(EmailAlreadyExistsException.class, () -> authService.createUser(req));
+
+    verify(userRepository, never()).save(any()); // Ensure we didn't save
+  }
+
+  @Test
+  void login_ShouldReturnToken_WhenCredentialsAreValid() {
+    // Arrange
+    LoginRequestDto req = new LoginRequestDto("user@test.com", "password123");
+    User user =
+        User.builder().id(1L).email("user@test.com").passwordHash("encodedPassword").build();
+
+    when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.of(user));
+    when(passwordEncoder.matches(req.getPassword(), user.getPasswordHash())).thenReturn(true);
+    when(jwtUtil.generateToken(user.getId(), user.getEmail())).thenReturn("jwt-token");
+
+    // Act
+    AuthResponseDto result = authService.login(req);
+
+    // Assert
+    assertNotNull(result);
+    assertEquals("jwt-token", result.getToken());
+  }
+
+  @Test
+  void login_ShouldThrowUserNotFound_WhenEmailDoesNotExist() {
+    // Arrange
+    LoginRequestDto req = new LoginRequestDto("unknown@test.com", "pass");
+    when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.empty());
+
+    // Act & Assert
+    assertThrows(UserNotFoundException.class, () -> authService.login(req));
+  }
+
+  @Test
+  void login_ShouldThrowInvalidCredentials_WhenPasswordDoesNotMatch() {
+    // Arrange
+    LoginRequestDto req = new LoginRequestDto("user@test.com", "wrongPass");
+    User user = User.builder().email("user@test.com").passwordHash("encodedPassword").build();
+
+    when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.of(user));
+    when(passwordEncoder.matches(req.getPassword(), user.getPasswordHash())).thenReturn(false);
+
+    // Act & Assert
+    assertThrows(InvalidCredentialsException.class, () -> authService.login(req));
   }
 }

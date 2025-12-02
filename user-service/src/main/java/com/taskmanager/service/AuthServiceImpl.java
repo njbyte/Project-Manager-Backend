@@ -5,6 +5,7 @@ import com.taskmanager.dtos.LoginRequestDto;
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
 import com.taskmanager.exceptions.EmailAlreadyExistsException;
+import com.taskmanager.exceptions.InvalidCredentialsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
@@ -32,7 +33,7 @@ public class AuthServiceImpl implements AuthService {
     if (userRepository.existsByEmail(userRequestDto.getEmail())) {
       throw new EmailAlreadyExistsException(userRequestDto.getEmail());
     }
-    User user = userRepository.save(userMapper.toUser(userRequestDto));
+    User user = userMapper.toUser(userRequestDto);
     // hash the password before saving
     user.setPasswordHash(passwordEncoder.encode(userRequestDto.getPasswordHash()));
 
@@ -48,7 +49,7 @@ public class AuthServiceImpl implements AuthService {
                 () -> new UserNotFoundException("Email not found: " + loginRequest.getEmail()));
 
     if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPasswordHash())) {
-      throw new RuntimeException("Invalid credentials");
+      throw new InvalidCredentialsException("Invalid credentials");
     }
 
     String token = jwtUtil.generateToken(user.getId(), user.getEmail());
