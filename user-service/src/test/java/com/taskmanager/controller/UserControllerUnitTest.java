@@ -4,20 +4,16 @@ import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
-import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.service.UserServiceImp;
 import java.util.Arrays;
@@ -26,19 +22,19 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(UserController.class)
+@AutoConfigureMockMvc(addFilters = false) // Disable security filters for testing
 public class UserControllerUnitTest {
   @Autowired private MockMvc mockMvc;
-  @Autowired private ObjectMapper objectMapper;
 
   @MockitoBean private UserServiceImp userService;
 
@@ -62,78 +58,6 @@ public class UserControllerUnitTest {
             .lastName("user")
             .email("test.user@example.com")
             .build();
-  }
-
-  @Test
-  void createUser_ShouldReturnCreated_WhenValidDataProvided() throws Exception {
-    // Aranage
-    when(userService.createUser(any(UserRequestDto.class))).thenReturn(userResponseDto);
-
-    // Act & Assert
-    mockMvc
-        .perform(
-            post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(userRequestDto)))
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.id", is(1)))
-        .andExpect(jsonPath("$.firstName", is("test")))
-        .andExpect(jsonPath("$.lastName", is("user")))
-        .andExpect(jsonPath("$.email", is("test.user@example.com")));
-
-    verify(userService, times(1)).createUser(any(UserRequestDto.class));
-  }
-
-  @Test
-  void createUser_ShouldReturnBadRequest_WhenInvalidDataProvided() throws Exception {
-    UserRequestDto invalidUser =
-        UserRequestDto.builder()
-            .firstName("")
-            .lastName("kassmi")
-            .email("invalid-email")
-            .passwordHash("123")
-            .build();
-
-    mockMvc
-        .perform(
-            post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(invalidUser)))
-        .andExpect(status().isBadRequest());
-
-    verify(userService, never()).createUser(any(UserRequestDto.class));
-  }
-
-  @Test
-  void createUser_ShouldReturnBadRequest_WhenNullRequestBody() throws Exception {
-    // Act & Assert
-    mockMvc
-        .perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content("{}"))
-        .andExpect(status().isBadRequest());
-
-    verify(userService, never()).createUser(any(UserRequestDto.class));
-  }
-
-  @Test
-  void createUser_ShouldReturnConflict_WhenEmailAlreadyExists() throws Exception {
-    // Arrange
-    when(userService.createUser(any(UserRequestDto.class)))
-        .thenThrow(new EmailAlreadyExistsException("test.user@example.com"));
-
-    // Act & Assert
-    mockMvc
-        .perform(
-            post("/api/v1/users")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(userRequestDto)))
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.status", is(409)))
-        .andExpect(jsonPath("$.error", is("Conflict")))
-        .andExpect(
-            jsonPath("$.message")
-                .value(Matchers.containsString("test.user@example.com already exists")));
-
-    verify(userService, times(1)).createUser(any(UserRequestDto.class));
   }
 
   // get user by id tests

@@ -1,8 +1,6 @@
 package com.taskmanager.service;
 
-import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
-import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
@@ -32,21 +30,6 @@ public class UserServiceImp implements UserService {
       throw new IllegalArgumentException();
     }
     User user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
-    return userMapper.toResponseDto(user);
-  }
-
-  @Override
-  public UserResponseDto createUser(UserRequestDto userRequestDto) {
-    if (userRequestDto == null) {
-      throw new IllegalArgumentException();
-    }
-
-    Boolean emailExists = userRepository.existsByEmail(userRequestDto.getEmail());
-    if (emailExists) {
-      throw new EmailAlreadyExistsException(userRequestDto.getEmail());
-    }
-    User user = userRepository.save(userMapper.toUser(userRequestDto));
-
     return userMapper.toResponseDto(user);
   }
 

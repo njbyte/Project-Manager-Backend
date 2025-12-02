@@ -15,7 +15,6 @@ import static org.mockito.Mockito.when;
 
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
-import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
@@ -157,49 +156,6 @@ public class UserServiceImpUnitTest {
 
     // act & assert
     assertThrows(IllegalArgumentException.class, () -> userService.getUserById(userId));
-  }
-
-  // unit test for createUser
-  @Test
-  void createUser_ShouldReturnUserResponseDto_WhenValidDataProvided() {
-    // Arrange
-    when(userMapper.toUser(userRequestDto)).thenReturn(user);
-    when(userRepository.existsByEmail(user.getEmail())).thenReturn(false);
-    when(userRepository.save(user)).thenReturn(user);
-    when(userMapper.toResponseDto(user)).thenReturn(userResponseDto);
-
-    // act
-    UserResponseDto result = userService.createUser(userRequestDto);
-
-    // assert
-    assertNotNull(result);
-    assertEquals("test", result.getFirstName());
-    verify(userRepository, times(1)).save(user);
-    verify(userRepository, times(1)).existsByEmail(user.getEmail());
-  }
-
-  @Test
-  void createUser_ShouldThrowException_WhenUserRequestDtoIsNull() {
-    // Arrange
-    UserRequestDto userRequestDto = null;
-
-    // act & assert
-    assertThrows(IllegalArgumentException.class, () -> userService.createUser(userRequestDto));
-  }
-
-  @Test
-  void createUser_ShouldThrowException_WhenEmailAlreadyExists() {
-    // Arrange
-    when(userRepository.existsByEmail(userRequestDto.getEmail())).thenReturn(true);
-
-    // Act & Assert
-    assertThrows(
-        EmailAlreadyExistsException.class,
-        () -> {
-          userService.createUser(userRequestDto);
-        });
-
-    verify(userRepository, never()).save(any(User.class));
   }
 
   // unit test for deleteUser
