@@ -34,7 +34,8 @@ eureka:
     #NOTE: Prefer IP address over hostname (recommended for containerized envs like Docker/K8s)
     # containers often have hostnames like "container_id.hostname" which are not resolvable
     prefer-ip-address: true
-
-    # This tells the client: "Hey, my gRPC port is 9090, not the HTTP port!"
     metadata-map:
-      grpc-port: 9090
+      gRPC_port: 9090
+grpc:
+  server:
+    port: 9090

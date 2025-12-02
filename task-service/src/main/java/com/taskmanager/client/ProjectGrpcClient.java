@@ -27,6 +27,7 @@ public class ProjectGrpcClient {
       return response.getIsMember();
     } catch (StatusRuntimeException e) {
       logger.error("gRPC call to check project membership failed : {}", e.getStatus().getCode());
+      logger.error("Error details: {}", e.getMessage());
       return false;
     } catch (Exception e) {
       logger.error("Unexpected error during gRPC call to check project membership", e);

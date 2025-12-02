@@ -17,6 +17,10 @@ dependencies {
     implementation project(':proto-common')
     implementation 'net.devh:grpc-client-spring-boot-starter:3.1.0.RELEASE'
 
+    // They removed transitive dependencies in versions 3.x
+    implementation "io.grpc:grpc-netty-shaded:${grpcVersion}"
+    implementation "io.grpc:grpc-core:${grpcVersion}"
+
     implementation 'org.mapstruct:mapstruct:1.6.3'
     annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
 
