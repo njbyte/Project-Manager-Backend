@@ -5,6 +5,7 @@ spring:
     gateway:
       mvc:
         routes:
+          # Business Logic Routes
           - id: user-service
             uri: lb://user-service
             predicates:
@@ -21,6 +22,28 @@ spring:
             uri: lb://user-service
             predicates:
               - Path=/api/v1/auth/**
+
+          # Swagger UI Routes
+          - id: user-service-docs
+            uri: lb://user-service
+            predicates:
+              - Path=/v3/api-docs/user-service
+            filters:
+              - RewritePath=/v3/api-docs/user-service, /v3/api-docs
+
+          - id: project-service-docs
+            uri: lb://project-service
+            predicates:
+              - Path=/v3/api-docs/project-service
+            filters:
+              - RewritePath=/v3/api-docs/project-service, /v3/api-docs
+
+          - id: task-service-docs
+            uri: lb://task-service
+            predicates:
+              - Path=/v3/api-docs/task-service
+            filters:
+              - RewritePath=/v3/api-docs/task-service, /v3/api-doc
 jwt:
   secret: vQtwi03LkJVn8koqVNHyAQQ/OanLOGSn0/LYCAUUwi3EcgpWB5Br3DOa9UA4YCNmvvVKkt57MXiiWpJ/j6O3DQ== # temporary secret for development/ use .env var in production
 server:
@@ -31,3 +54,17 @@ eureka:
       defaultZone: http://localhost:8761/eureka/
     register-with-eureka: true
     fetch-registry: true
+# SWAGGER UI CONFIGURATION
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    urls:
+      - name: User Service
+        url: /v3/api-docs/user-service
+      - name: Project Service
+        url: /v3/api-docs/project-service
+      - name: Task Service
+        url: /v3/api-docs/task-service
