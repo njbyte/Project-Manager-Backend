@@ -43,7 +43,7 @@ spring:
             predicates:
               - Path=/v3/api-docs/task-service
             filters:
-              - RewritePath=/v3/api-docs/task-service, /v3/api-doc
+              - RewritePath=/v3/api-docs/task-service, /v3/api-docs
 jwt:
   secret: vQtwi03LkJVn8koqVNHyAQQ/OanLOGSn0/LYCAUUwi3EcgpWB5Br3DOa9UA4YCNmvvVKkt57MXiiWpJ/j6O3DQ== # temporary secret for development/ use .env var in production
 server:
