@@ -1,33 +1,195 @@
-#Run this to bulk bootRun
-#powershell -ExecutionPolicy Bypass -File projectRunnerScript.ps1
-
 @echo off
+setlocal enabledelayedexpansion
+
 set ROOT_DIR=%~dp0
+set DOCKER_COMPOSE_FILE=%ROOT_DIR%docker-compose.yml
 
-echo Starting Service Discovery...
-start cmd /k "cd /d %ROOT_DIR% && gradlew :service-discovery:bootRun"
+echo ============================================
+echo Microservices Startup Script
+echo ============================================
+echo.
 
-timeout /t 5 >nul
+REM Check if Docker is running
+docker info >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Docker is not running!
+    echo Please start Docker Desktop and try again.
+    pause
+    exit /b 1
+)
 
-echo Starting User Service...
-start cmd /k "cd /d %ROOT_DIR% && gradlew :user-service:bootRun"
+echo ✔ Docker is running
+echo.
 
-timeout /t 2 >nul
+REM Check if docker-compose file exists
+if not exist "%DOCKER_COMPOSE_FILE%" (
+    echo ERROR: docker-compose.yml not found at %DOCKER_COMPOSE_FILE%
+    echo Please ensure the file exists in the project root.
+    pause
+    exit /b 1
+)
 
-echo Starting Project Service...
-start cmd /k "cd /d %ROOT_DIR% && gradlew :project-service:bootRun"
+echo ✔ docker-compose.yml found
+echo.
 
-timeout /t 2 >nul
+echo ============================================
+echo Checking Docker Images...
+echo ============================================
+echo.
 
-echo Starting Task Service...
-start cmd /k "cd /d %ROOT_DIR% && gradlew :task-service:bootRun"
-
-timeout /t 2 >nul
-
-echo Starting API Gateway...
-start cmd /k "cd /d %ROOT_DIR% && gradlew :api-gateway:bootRun"
+REM Check if postgres image exists locally
+docker images postgres:15-alpine -q | findstr . >nul
+if errorlevel 1 (
+    echo postgres:15-alpine image not found locally
+    echo Pulling image from Docker Hub...
+    echo This may take a few minutes on first run...
+    echo.
+    docker pull postgres:15-alpine
+    if errorlevel 1 (
+        echo ERROR: Failed to pull postgres:15-alpine image
+        echo Please check your internet connection
+        pause
+        exit /b 1
+    )
+    echo.
+    echo ✔ Image pulled successfully
+) else (
+    echo ✔ postgres:15-alpine image already exists locally
+)
 
 echo.
 echo ============================================
-echo ✔ All services started in new CMD terminals.
+echo Starting Database Containers...
 echo ============================================
+echo.
+
+REM Start docker compose services
+docker-compose -f "%DOCKER_COMPOSE_FILE%" up -d
+
+if errorlevel 1 (
+    echo ERROR: Failed to start database containers
+    echo Please check docker-compose logs for details
+    pause
+    exit /b 1
+)
+
+echo.
+echo ✔ Containers started
+echo.
+echo Waiting for databases to be healthy...
+echo This process checks health status every 2 seconds
+echo.
+
+REM Wait for all databases to be healthy
+set MAX_WAIT=120
+set ELAPSED=0
+set ALL_HEALTHY=0
+
+:CHECK_HEALTH
+if %ELAPSED% GEQ %MAX_WAIT% (
+    echo.
+    echo ERROR: Databases did not become healthy within %MAX_WAIT% seconds
+    echo.
+    echo Checking container status...
+    docker-compose -f "%DOCKER_COMPOSE_FILE%" ps
+    echo.
+    echo Recent logs:
+    docker-compose -f "%DOCKER_COMPOSE_FILE%" logs --tail=20
+    echo.
+    echo Please check the logs above for errors
+    pause
+    exit /b 1
+)
+
+REM Check health status of all containers
+set ALL_HEALTHY=1
+for %%c in (postgres-user-service postgres-project-service postgres-task-service) do (
+    docker inspect --format="{{.State.Health.Status}}" %%c >nul 2>&1
+    if errorlevel 1 (
+        echo [%ELAPSED%s] Container %%c not found or not running
+        set ALL_HEALTHY=0
+        timeout /t 2 >nul
+        set /a ELAPSED+=2
+        goto CHECK_HEALTH
+    )
+
+    for /f "delims=" %%i in ('docker inspect --format="{{.State.Health.Status}}" %%c') do set STATUS=%%i
+
+    if not "!STATUS!"=="healthy" (
+        if "!STATUS!"=="starting" (
+            echo [%ELAPSED%s] %%c is starting...
+        ) else (
+            echo [%ELAPSED%s] WARNING: %%c status is !STATUS!
+        )
+        set ALL_HEALTHY=0
+    )
+)
+
+if !ALL_HEALTHY!==0 (
+    timeout /t 2 >nul
+    set /a ELAPSED+=2
+    goto CHECK_HEALTH
+)
+
+echo.
+echo ============================================
+echo ✔ All databases are healthy!
+echo ============================================
+echo.
+timeout /t 2 >nul
+
+echo ============================================
+echo Starting Microservices...
+echo ============================================
+echo.
+
+echo [1/5] Starting Service Discovery...
+start "Service Discovery" cmd /k "cd /d %ROOT_DIR% && gradlew :service-discovery:bootRun"
+
+echo Waiting 5 seconds for Service Discovery to initialize...
+timeout /t 5 >nul
+
+echo [2/5] Starting User Service...
+start "User Service" cmd /k "cd /d %ROOT_DIR% && gradlew :user-service:bootRun"
+
+timeout /t 2 >nul
+
+echo [3/5] Starting Project Service...
+start "Project Service" cmd /k "cd /d %ROOT_DIR% && gradlew :project-service:bootRun"
+
+timeout /t 2 >nul
+
+echo [4/5] Starting Task Service...
+start "Task Service" cmd /k "cd /d %ROOT_DIR% && gradlew :task-service:bootRun"
+
+timeout /t 2 >nul
+
+echo [5/5] Starting API Gateway...
+start "API Gateway" cmd /k "cd /d %ROOT_DIR% && gradlew :api-gateway:bootRun"
+
+echo.
+echo ============================================
+echo ✔ All services started successfully!
+echo ============================================
+echo.
+echo Database Containers (Docker):
+echo   - postgres-user-service    (localhost:5435)
+echo   - postgres-project-service (localhost:5436)
+echo   - postgres-task-service    (localhost:5437)
+echo.
+echo Microservices (Gradle):
+echo   - Service Discovery
+echo   - User Service
+echo   - Project Service
+echo   - Task Service
+echo   - API Gateway
+echo.
+echo Useful commands:
+echo   - View logs:    docker-compose -f "%DOCKER_COMPOSE_FILE%" logs -f
+echo   - Stop DBs:     docker-compose -f "%DOCKER_COMPOSE_FILE%" down
+echo   - Restart DBs:  docker-compose -f "%DOCKER_COMPOSE_FILE%" restart
+echo.
+echo Press any key to exit this window...
+pause >nul
+
+give each cmd a name

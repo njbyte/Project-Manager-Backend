@@ -1,0 +1,74 @@
+version: '3.8'
+#temporary Exposing ports for the localhost (localhost port):(Docker container port)
+#for later, all container must be running inside a private network, and assigning a static ip to each container
+
+services:
+  postgres-user-service:
+    image: postgres:15-alpine
+    container_name: postgres-user-service
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: user_admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-user-data:/var/lib/postgresql/data
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_admin -d user_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  postgres-project-service:
+    image: postgres:15-alpine
+    container_name: postgres-project-service
+    environment:
+      POSTGRES_DB: project_db
+      POSTGRES_USER: project_admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres-project-data:/var/lib/postgresql/data
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U project_admin -d project_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  postgres-task-service:
+    image: postgres:15-alpine
+    container_name: postgres-task-service
+    environment:
+      POSTGRES_DB: task_db
+      POSTGRES_USER: task_admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5437:5432"
+    volumes:
+      - postgres-task-data:/var/lib/postgresql/data
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U task_admin -d task_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  microservices-network:
+    driver: bridge
+
+volumes:
+  postgres-user-data:
+  postgres-project-data:
+  postgres-task-data:
