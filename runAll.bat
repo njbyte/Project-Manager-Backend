@@ -191,5 +191,3 @@ echo   - Restart DBs:  docker-compose -f "%DOCKER_COMPOSE_FILE%" restart
 echo.
 echo Press any key to exit this window...
 pause >nul
-
-give each cmd a name
