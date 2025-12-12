@@ -1,13 +1,52 @@
 spring:
   application:
     name: "notification-service"
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username:      # <-- your Gmail address
+    password:        # <-- use env var, not hardcoded 16 chars
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          ssl:
+            trust: smtp.gmail.com
+            protocols: TLSv1.2
+        debug: true
+
   kafka:
+    # If notification-service runs in Docker: kafka:29092
+    # If it runs locally (IntelliJ): localhost:9092
     bootstrap-servers: localhost:9092
     consumer:
       group-id: notification-group
       auto-offset-reset: earliest
+
+# Custom config for your own manual gRPC client (if you use it)
+user-service:
+  grpc:
+    host: localhost
+    port: 50051
+
+grpc:
+  client:
+    project-service:
+      negotiation-type: plaintext
+      # Using service discovery via Eureka
+      address: "discovery:///project-service"
+
+app:
+  kafka:
+    task-assigned-topic: task-assigned
+
 server:
   port: 0
+
 eureka:
   client:
     service-url:

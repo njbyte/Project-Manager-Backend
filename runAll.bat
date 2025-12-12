@@ -164,6 +164,10 @@ start "Task Service" cmd /k "cd /d %ROOT_DIR% && gradlew :task-service:bootRun"
 
 timeout /t 2 >nul
 
+echo [5/5] Starting Notification Service ...
+start "Notification Service" cmd /k "cd /d %ROOT_DIR% && gradlew :notification-service:bootRun"
+timeout /t 2 >nul
+
 echo [5/5] Starting API Gateway...
 start "API Gateway" cmd /k "cd /d %ROOT_DIR% && gradlew :api-gateway:bootRun"
 

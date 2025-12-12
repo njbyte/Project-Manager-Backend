@@ -35,10 +35,10 @@ eureka:
     # containers often have hostnames like "container_id.hostname" which are not resolvable
     prefer-ip-address: true
     metadata-map:
-      gRPC_port: 9091
+      gRPC_port: 50052
 grpc:
   server:
-    port: 9091
+    port: 50052
   client:
     # net.devh.boot.grpc does not allow you to set global settings directly under grpc.client
     user-service:

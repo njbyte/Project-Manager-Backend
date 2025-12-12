@@ -17,6 +17,12 @@ dependencies {
     // Service Discovery
     implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
 
+    // gRPC client transport
+    implementation "io.grpc:grpc-netty-shaded:${grpcVersion}"
+    
+    // Enable gRPC Client
+    implementation 'net.devh:grpc-client-spring-boot-starter:3.1.0.RELEASE'
+
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.kafka:spring-kafka-test'
 }

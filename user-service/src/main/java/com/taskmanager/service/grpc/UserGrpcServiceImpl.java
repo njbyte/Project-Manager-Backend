@@ -1,16 +1,14 @@
 package com.taskmanager.service.grpc;
 
-import com.taskmanager.grpc.GrpcUserDto;
-import com.taskmanager.grpc.UserExistsRequest;
-import com.taskmanager.grpc.UserExistsResponse;
-import com.taskmanager.grpc.UserIdsRequest;
-import com.taskmanager.grpc.UserListResponse;
+import com.taskmanager.grpc.*;
 import com.taskmanager.grpc.UserServiceGrpcGrpc.UserServiceGrpcImplBase;
 import com.taskmanager.model.User;
 import com.taskmanager.repository.UserRepository;
 import io.grpc.stub.StreamObserver;
 import java.util.List;
 import java.util.stream.Collectors;
+
+import jakarta.ws.rs.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import net.devh.boot.grpc.server.service.GrpcService;
 
@@ -57,4 +55,24 @@ public class UserGrpcServiceImpl extends UserServiceGrpcImplBase {
     responseObserver.onNext(response);
     responseObserver.onCompleted();
   }
+
+  @Override
+  public void getUserEmail(UserEmailRequest request,
+                           StreamObserver<UserEmailResponse> responseObserver) {
+
+    Long userId = request.getUserId();
+
+    // load from DB (pseudo-code)
+    User user = userRepository.findById(userId)
+            .orElseThrow(() -> new NotFoundException("User not found"));
+
+    UserEmailResponse response = UserEmailResponse.newBuilder()
+            .setEmail(user.getEmail())
+            .build();
+
+    responseObserver.onNext(response);
+    responseObserver.onCompleted();
+  }
+
+
 }

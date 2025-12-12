@@ -38,7 +38,7 @@ eureka:
     # containers often have hostnames like "container_id.hostname" which are not resolvable
     prefer-ip-address: true
     metadata-map:
-      gRPC_port: 9090
+      gRPC_port: 50051
 grpc:
   server:
-    port: 9090
+    port: 50051
