@@ -18,10 +18,10 @@ spring:
         format_sql: true
 
   mail:
-    host: smtp.gmail.com
-    port: 587
-    username: najmi.saifeddine@gmail.com        # <-- your Gmail address
-    password: kaanjnoljzbfghnz # <-- 16-char App Password to bring for apps passwords
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME}
+    password: ${SMTP_PASSWORD}
     properties:
       mail:
         smtp:
