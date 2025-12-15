@@ -1,5 +1,5 @@
-CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
+crEATE tABLE users (
+  id BIGSERIAL PRIMARY KEY,
   first_name VARCHAR(50),
   last_name VARCHAR(50),
   email VARCHAR(100) UNIQUE NOT NULL,

@@ -23,3 +23,6 @@ bin/
 .idea/
 .env
 **/.env
+
+#k8s
+k8s/secrets.yml
