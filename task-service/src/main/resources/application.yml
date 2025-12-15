@@ -1,13 +1,11 @@
 spring:
   application:
     name: "task-service"
-
   datasource:
     url: jdbc:postgresql://localhost:5437/task_db
     username: task_admin
     password: password
     driver-class-name: org.postgresql.Driver
-
   jpa:
     hibernate:
       ddl-auto: none
@@ -15,27 +13,24 @@ spring:
     properties:
       hibernate:
         format_sql: true
-
   flyway:
     enabled: true
     locations: classpath:db/migration
-
   kafka:
     bootstrap-servers: localhost:9092
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    properties:
-      spring.json.add.type.headers: false
 
 app:
   kafka:
-    task-assigned-topic: task-assigned # topic pour TaskAssignedEvent
+    topics:
+      notifications: notifications-topic
+
+
 
 server:
-  # port aléatoire pour pouvoir lancer plusieurs instances
+  # I only see one instance even though I ran 2, this is because
+  # When you set server.port: 0, both instances technically report "port 0" during the initial configuration phase
+  # (before the random port is actually assigned) to Eureka, causing a conflict.
   port: 0
-
 eureka:
   client:
     service-url:
@@ -43,15 +38,18 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
   instance:
+    # Use a combination of application name and a random value to ensure unique instance IDs
     instance-id: ${spring.application.name}:${random.uuid}
+
+    #NOTE: Prefer IP address over hostname (recommended for containerized envs like Docker/K8s)
+    # containers often have hostnames like "container_id.hostname" which are not resolvable
     prefer-ip-address: true
     metadata-map:
-      # gRPC expose separated port  (avoid 9092 taken by kafka)
-      gRPC_port: 9090
+      gRPC_port: 50053
 
 grpc:
   server:
-    port: 9090
+    port: 50053
   client:
     user-service:
       negotiation-type: plaintext

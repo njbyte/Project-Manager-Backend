@@ -2,45 +2,52 @@ spring:
   application:
     name: "notification-service"
 
+  datasource:
+    url: jdbc:postgresql://localhost:5438/notification_db
+    username: notif_admin
+    password: password
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
   mail:
     host: smtp.gmail.com
     port: 587
-    username: najmi.saifeddine@gmail.com   # <-- your Gmail address
-    password: kaanjnoljzbfghnz      # <-- use env var, not hardcoded 16 chars, you can get them from web apps passwords
+    username: najmi.saifeddine@gmail.com        # <-- your Gmail address
+    password: kaanjnoljzbfghnz # <-- 16-char App Password to bring for apps passwords
     properties:
       mail:
         smtp:
           auth: true
           starttls:
             enable: true
-            required: true
-          ssl:
-            trust: smtp.gmail.com
-            protocols: TLSv1.2
-        debug: true
 
   kafka:
-    # If notification-service runs in Docker: kafka:29092
-    # If it runs locally (IntelliJ): localhost:9092
     bootstrap-servers: localhost:9092
     consumer:
       group-id: notification-group
       auto-offset-reset: earliest
 
-
+app:
+  kafka:
+    topics:
+      notifications: notifications-topic
 
 grpc:
   client:
-    project-service:
-      negotiation-type: plaintext
-      # Using service discovery via Eureka
-      address: "discovery:///project-service"
     user-service:
       negotiation-type: plaintext
       address: "discovery:///user-service"
-app:
-  kafka:
-    task-assigned-topic: task-assigned
+    project-service:
+      negotiation-type: plaintext
+      address: "discovery:///project-service"
 
 server:
   port: 0

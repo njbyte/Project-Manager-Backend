@@ -63,6 +63,28 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
+  postgres-notification-service:
+    image: postgres:15-alpine
+    container_name: postgres-notification-service
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: notif_admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5438:5432"
+    volumes:
+      - postgres-notification-data:/var/lib/postgresql/data
+    networks:
+      - microservices-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U notif_admin -d notification_db" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
     container_name: zookeeper
@@ -100,3 +122,4 @@ volumes:
   postgres-user-data:
   postgres-project-data:
   postgres-task-data:
+  postgres-notification-data:

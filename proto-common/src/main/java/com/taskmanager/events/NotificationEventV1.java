@@ -1,5 +1,7 @@
 package com.taskmanager.events;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.taskmanager.events.enums.NotificationType;
 
 import java.time.Instant;
@@ -26,6 +28,12 @@ public record NotificationEventV1(
 
     /** WHO should receive it (routing concern) */
     public record Audience(List<Selector> selectors) {
+        @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+        @JsonSubTypes({
+                @JsonSubTypes.Type(value = UserIds.class, name = "userIds"),
+                @JsonSubTypes.Type(value = ProjectRole.class, name = "projectRole"),
+                @JsonSubTypes.Type(value = ProjectOwners.class, name = "projectOwners")
+        })
         public sealed interface Selector permits UserIds, ProjectRole, ProjectOwners {}
 
         /** Direct recipients */

@@ -56,23 +56,5 @@ public class UserGrpcServiceImpl extends UserServiceGrpcImplBase {
     responseObserver.onCompleted();
   }
 
-  @Override
-  public void getUserEmail(UserEmailRequest request,
-                           StreamObserver<UserEmailResponse> responseObserver) {
-
-    Long userId = request.getUserId();
-
-    // load from DB (pseudo-code)
-    User user = userRepository.findById(userId)
-            .orElseThrow(() -> new NotFoundException("User not found"));
-
-    UserEmailResponse response = UserEmailResponse.newBuilder()
-            .setEmail(user.getEmail())
-            .build();
-
-    responseObserver.onNext(response);
-    responseObserver.onCompleted();
-  }
-
 
 }

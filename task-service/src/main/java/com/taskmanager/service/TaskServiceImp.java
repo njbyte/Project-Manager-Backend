@@ -8,6 +8,7 @@ import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.events.NotificationEventV1;
+import com.taskmanager.events.enums.NotificationType;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.TaskMapper;
@@ -16,12 +17,12 @@ import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import jakarta.persistence.criteria.Predicate;
 
+import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -30,6 +31,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @AllArgsConstructor
 public class TaskServiceImp implements TaskService {
@@ -60,9 +62,13 @@ public class TaskServiceImp implements TaskService {
     Task task = taskMapper.toEntity(taskRequest);
     Task savedTask = taskRepository.save(task);
 
-
-
-
+    // Publish task assigned event to Kafka
+    try {
+      publishTaskAssignedEvent(savedTask);
+    } catch (Exception e) {
+      log.error("Failed to publish task assigned event for task: {}", savedTask.getId(), e);
+      // Continue execution - notification failure shouldn't block task creation
+    }
 
     return taskMapper.toResponse(savedTask);
   }
@@ -84,8 +90,20 @@ public class TaskServiceImp implements TaskService {
         taskRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    
+    Long oldUserId = task.getUserId();
     taskMapper.updateEntityFromRequest(request, task);
     Task updatedTask = taskRepository.save(task);
+    
+    // If assignee changed, publish notification event
+    if (request.getUserId() != null && !request.getUserId().equals(oldUserId)) {
+      try {
+        publishTaskAssignedEvent(updatedTask);
+      } catch (Exception e) {
+        log.error("Failed to publish task assigned event for task: {}", updatedTask.getId(), e);
+      }
+    }
+    
     return taskMapper.toResponse(updatedTask);
   }
 
@@ -170,5 +188,41 @@ public class TaskServiceImp implements TaskService {
         .updatedAt(task.getUpdatedAt())
         .assignee(assignee)
         .build();
+  }
+
+  private void publishTaskAssignedEvent(Task task) {
+    if (task.getUserId() == null) {
+      return; // No assignee, no notification
+    }
+
+    NotificationEventV1 event = new NotificationEventV1(
+        1, // schema version
+        UUID.randomUUID().toString(), // eventId
+        NotificationType.TASK_ASSIGNED,
+        Instant.now(),
+        new NotificationEventV1.Producer("task-service", "1.0"),
+        UUID.randomUUID().toString(), // correlationId
+        "task-assigned-" + task.getId() + "-" + UUID.randomUUID(), // idempotencyKey
+        new NotificationEventV1.Audience(
+            List.of(new NotificationEventV1.Audience.UserIds(List.of(task.getUserId())))
+        ),
+        new NotificationEventV1.Entities(
+            task.getId(),
+            task.getProjectId(),
+            null, // actorUserId - could be the user who created/updated the task
+            task.getUserId()
+        ),
+        Map.of(
+            "taskName", task.getName() != null ? task.getName() : "Unnamed Task",
+            "taskDescription", task.getContent() != null ? task.getContent() : ""
+            // projectName will be resolved by notification-service via gRPC
+        ),
+        new NotificationEventV1.Delivery(
+            List.of(NotificationEventV1.Channel.EMAIL),
+            NotificationEventV1.Priority.NORMAL
+        )
+    );
+
+    taskEventPublisher.publishTaskAssigned(event);
   }
 }
