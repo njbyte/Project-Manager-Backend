@@ -10,7 +10,6 @@ service UserServiceGrpc {
   // We use batch fetching to avoid the N+1 problem
   rpc GetUsersByIds (UserIdsRequest) returns (UserListResponse);
   rpc UserExists (UserExistsRequest) returns (UserExistsResponse);
-  rpc GetUserEmail (UserEmailRequest) returns (UserEmailResponse);
 }
 
 // Request: A list of IDs
@@ -36,12 +35,4 @@ message UserExistsRequest {
 }
 message UserExistsResponse {
   bool exists = 1;
-}
-//For notification service
-message UserEmailRequest {
-  int64 user_id = 1;
-}
-
-message UserEmailResponse {
-  string email = 1;
 }

@@ -5,8 +5,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username:      # <-- your Gmail address
-    password:        # <-- use env var, not hardcoded 16 chars
+    username: najmi.saifeddine@gmail.com   # <-- your Gmail address
+    password: kaanjnoljzbfghnz      # <-- use env var, not hardcoded 16 chars, you can get them from web apps passwords
     properties:
       mail:
         smtp:
@@ -27,11 +27,7 @@ spring:
       group-id: notification-group
       auto-offset-reset: earliest
 
-# Custom config for your own manual gRPC client (if you use it)
-user-service:
-  grpc:
-    host: localhost
-    port: 50051
+
 
 grpc:
   client:
@@ -39,7 +35,9 @@ grpc:
       negotiation-type: plaintext
       # Using service discovery via Eureka
       address: "discovery:///project-service"
-
+    user-service:
+      negotiation-type: plaintext
+      address: "discovery:///user-service"
 app:
   kafka:
     task-assigned-topic: task-assigned

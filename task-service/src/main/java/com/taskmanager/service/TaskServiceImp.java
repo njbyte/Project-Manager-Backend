@@ -7,7 +7,7 @@ import com.taskmanager.dto.RichTaskResponse;
 import com.taskmanager.dto.TaskResponse;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.enums.TaskStatus;
-import com.taskmanager.events.TaskAssignedEvent;
+import com.taskmanager.events.NotificationEventV1;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.TaskMapper;
@@ -16,7 +16,6 @@ import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import jakarta.persistence.criteria.Predicate;
 
-import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,27 +60,8 @@ public class TaskServiceImp implements TaskService {
     Task task = taskMapper.toEntity(taskRequest);
     Task savedTask = taskRepository.save(task);
 
-    // Publish asynchronously OUTSIDE the transaction
-    try {
-      taskEventPublisher.publishTaskAssigned(
-              TaskAssignedEvent.builder()
-                      .taskId(savedTask.getId())
-                      .userId(savedTask.getUserId())
-                      .projectId(savedTask.getProjectId())
-                      .taskName(savedTask.getName())
-                      .taskContent(savedTask.getContent())
-                      .Status(String.valueOf(savedTask.getStatus()))
-                      .createdAt(savedTask.getCreatedAt().toInstant(ZoneOffset.UTC))
-                      .build()
-      );
-    } catch (Exception ex) {
-      System.err.println("[KAFKA ERROR] Failed to publish task event: " + ex.getMessage());
-      ex.printStackTrace();
-      // 1) Fail the request:
-      // throw new RuntimeException("Failed to publish event", ex);
-      // 2) Or continue and log only:
-      // log.warn("Task created but event not published");
-    }
+
+
 
 
     return taskMapper.toResponse(savedTask);

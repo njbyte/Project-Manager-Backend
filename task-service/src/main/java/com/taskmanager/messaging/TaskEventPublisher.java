@@ -1,6 +1,6 @@
 package com.taskmanager.messaging;
 
-import com.taskmanager.events.TaskAssignedEvent;
+import com.taskmanager.events.NotificationEventV1;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -13,14 +13,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TaskEventPublisher {
 
-    private final KafkaTemplate<String, TaskAssignedEvent> kafkaTemplate;
+    private final KafkaTemplate<String, NotificationEventV1> kafkaTemplate;
 
     @Value("${app.kafka.task-assigned-topic}")
     private String taskAssignedTopic;
 
     @Async
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void publishTaskAssigned(TaskAssignedEvent event) throws Exception {
+    public void publishTaskAssigned(NotificationEventV1 event) throws Exception {
         var result = kafkaTemplate
                 .send(taskAssignedTopic, event.getTaskId().toString(), event)
                 .get(); // throws ExecutionException / InterruptedException
