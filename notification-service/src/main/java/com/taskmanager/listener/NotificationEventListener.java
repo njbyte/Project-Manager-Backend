@@ -24,6 +24,8 @@ public class NotificationEventListener {
         this.processor = processor;
     }
 
+//groupID: Each message is processed by only ONE consumer in the same group, messages are load-balanced across instances
+//containerFactory: It defines HOW the listener runs:Ack mode/Error handling/Retry behavior/Deserialization/Concurrency/DLQ strategy
     @KafkaListener(
             topics = "${app.kafka.topics.notifications}",
             groupId = "${spring.kafka.consumer.group-id}",
@@ -32,8 +34,8 @@ public class NotificationEventListener {
     public void onMessage(NotificationEventV1 event, Acknowledgment ack) {
         // Minimal validations (reject poison messages early)
         if (event == null || event.type() == null || event.eventId() == null || event.idempotencyKey() == null) {
-            // In production: send to DLQ and ack to avoid infinite retry loops
-            ack.acknowledge();
+            // In production: send to DLQ and ack to avoid infinite retry loops (It’s where poison messages go to die safely without blocking the system.)
+            ack.acknowledge(); //by default kafka retries infinitely, so we need to move the offset in case a broken message
             return;
         }
 
