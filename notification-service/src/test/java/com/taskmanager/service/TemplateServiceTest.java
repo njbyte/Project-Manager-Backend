@@ -5,12 +5,12 @@ import com.taskmanager.domain.NotificationMessage;
 import com.taskmanager.domain.ResolvedRecipient;
 import com.taskmanager.events.NotificationEventV1;
 import com.taskmanager.events.enums.NotificationType;
+import com.taskmanager.service.template.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -30,9 +30,7 @@ class TemplateServiceTest {
     @Mock
     private ProjectClient projectClient;
 
-    @InjectMocks
     private TemplateService templateService;
-
     private ResolvedRecipient recipient;
     private String eventId;
 
@@ -40,6 +38,17 @@ class TemplateServiceTest {
     void setUp() {
         eventId = UUID.randomUUID().toString();
         recipient = new ResolvedRecipient(100L, "John Doe", "john@example.com", "en");
+        
+        // Initialize with all template implementations
+        List<EmailTemplate> templates = List.of(
+                new TaskAssignedTemplate(),
+                new TaskCompletedTemplate(),
+                new TaskStatusUpdatedTemplate(),
+                new TaskUpdatedTemplate(),
+                new ProjectMemberAddedTemplate(),
+                new ProjectMemberRemovedTemplate()
+        );
+        templateService = new TemplateService(projectClient, templates);
     }
 
     @Nested
