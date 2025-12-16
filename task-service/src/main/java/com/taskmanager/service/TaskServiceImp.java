@@ -104,6 +104,13 @@ public class TaskServiceImp implements TaskService {
       }
     }
     
+    // Publish task updated event to Kafka
+    try {
+      publishTaskUpdatedEvent(updatedTask);
+    } catch (Exception e) {
+      log.error("Failed to publish task updated event for task: {}", updatedTask.getId(), e);
+    }
+    
     return taskMapper.toResponse(updatedTask);
   }
 
@@ -123,8 +130,17 @@ public class TaskServiceImp implements TaskService {
         taskRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    TaskStatus oldStatus = task.getStatus();
     task.setStatus(status);
     Task updatedTask = taskRepository.save(task);
+    
+    // Publish task status updated event to Kafka
+    try {
+      publishTaskStatusUpdatedEvent(updatedTask, oldStatus);
+    } catch (Exception e) {
+      log.error("Failed to publish task status updated event for task: {}", updatedTask.getId(), e);
+    }
+    
     return taskMapper.toResponse(updatedTask);
   }
 
@@ -224,5 +240,77 @@ public class TaskServiceImp implements TaskService {
     );
 
     taskEventPublisher.publishTaskAssigned(event);
+  }
+
+  private void publishTaskStatusUpdatedEvent(Task task, TaskStatus oldStatus) {
+    if (task.getProjectId() == null) {
+      return; // No project, no notification
+    }
+
+    NotificationEventV1 event = new NotificationEventV1(
+        1, // schema version
+        UUID.randomUUID().toString(), // eventId
+        NotificationType.TASK_STATUS_UPDATED,
+        Instant.now(),
+        new NotificationEventV1.Producer("task-service", "1.0"),
+        UUID.randomUUID().toString(), // correlationId
+        "task-status-updated-" + task.getId() + "-" + UUID.randomUUID(), // idempotencyKey
+        new NotificationEventV1.Audience(
+            // Notify project owner when task status changes
+            List.of(new NotificationEventV1.Audience.ProjectOwners(task.getProjectId()))
+        ),
+        new NotificationEventV1.Entities(
+            task.getId(),
+            task.getProjectId(),
+            task.getUserId(), // actorUserId - the user who changed the status
+            null // targetUserId - project owner will be resolved by notification-service
+        ),
+        Map.of(
+            "taskName", task.getName() != null ? task.getName() : "Unnamed Task",
+            "oldStatus", oldStatus != null ? oldStatus.name() : "",
+            "newStatus", task.getStatus() != null ? task.getStatus().name() : ""
+        ),
+        new NotificationEventV1.Delivery(
+            List.of(NotificationEventV1.Channel.EMAIL),
+            NotificationEventV1.Priority.NORMAL
+        )
+    );
+
+    taskEventPublisher.publishTaskStatusUpdated(event);
+  }
+
+  private void publishTaskUpdatedEvent(Task task) {
+    if (task.getUserId() == null) {
+      return; // No assignee, no notification
+    }
+
+    NotificationEventV1 event = new NotificationEventV1(
+        1, // schema version
+        UUID.randomUUID().toString(), // eventId
+        NotificationType.TASK_UPDATED,
+        Instant.now(),
+        new NotificationEventV1.Producer("task-service", "1.0"),
+        UUID.randomUUID().toString(), // correlationId
+        "task-updated-" + task.getId() + "-" + UUID.randomUUID(), // idempotencyKey
+        new NotificationEventV1.Audience(
+            List.of(new NotificationEventV1.Audience.UserIds(List.of(task.getUserId())))
+        ),
+        new NotificationEventV1.Entities(
+            task.getId(),
+            task.getProjectId(),
+            null, // actorUserId
+            task.getUserId()
+        ),
+        Map.of(
+            "taskName", task.getName() != null ? task.getName() : "Unnamed Task",
+            "taskDescription", task.getContent() != null ? task.getContent() : ""
+        ),
+        new NotificationEventV1.Delivery(
+            List.of(NotificationEventV1.Channel.EMAIL),
+            NotificationEventV1.Priority.NORMAL
+        )
+    );
+
+    taskEventPublisher.publishTaskUpdated(event);
   }
 }

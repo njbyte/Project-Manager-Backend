@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 
 /**
  * Orchestrates the flow:
- * 1) resolve recipients from Audience
+ * 1) resolve recipients and actor from Audience (single batch gRPC call)
  * 2) decide channels (delivery plan)
  * 3) render template per type/channel
  * 4) send using channel plugins
@@ -42,21 +42,28 @@ public class NotificationProcessor {
     public void process(NotificationEventV1 event) {
         logger.info("Processing notification event: type={}, eventId={}", event.type(), event.eventId());
         
-        List<ResolvedRecipient> recipients = audienceResolver.resolve(event.audience());
-        logger.info("Resolved {} recipients for event {}", recipients.size(), event.eventId());
+        // Single batch call to resolve all users (recipients + actor)
+        ResolvedAudience resolvedAudience = audienceResolver.resolve(event);
+        logger.info("Resolved {} recipients for event {}", resolvedAudience.recipients().size(), event.eventId());
         
-        if (recipients.isEmpty()) {
+        if (resolvedAudience.recipients().isEmpty()) {
             logger.warn("No recipients found for event {}, skipping notification", event.eventId());
             return;
         }
 
         DeliveryPlan plan = deliveryPlan(event);
         logger.debug("Delivery plan channels: {}", plan.channels());
+        
+        // Get actor name from resolved audience (no extra gRPC call needed)
+        String actorName = resolvedAudience.actorName();
+        if (resolvedAudience.hasActor()) {
+            logger.debug("Actor for this event: {}", actorName);
+        }
 
-        for (ResolvedRecipient recipient : recipients) {
+        for (ResolvedRecipient recipient : resolvedAudience.recipients()) {
             logger.debug("Processing recipient: userId={}, email={}", recipient.userId(), recipient.email());
             for (NotificationEventV1.Channel ch : plan.channels()) {
-                NotificationMessage msg = templateService.render(event, ch, recipient);
+                NotificationMessage msg = templateService.render(event, ch, recipient, actorName);
                 NotificationChannel sender = channels.get(ch);
                 if (sender == null) {
                     logger.warn("No channel implementation found for: {}", ch);
