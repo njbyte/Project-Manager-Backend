@@ -18,7 +18,6 @@ import com.taskmanager.repository.TaskRepository;
 import jakarta.persistence.criteria.Predicate;
 
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
@@ -211,35 +210,20 @@ public class TaskServiceImp implements TaskService {
       return; // No assignee, no notification
     }
 
-    NotificationEventV1 event = new NotificationEventV1(
-        1, // schema version
-        UUID.randomUUID().toString(), // eventId
+    NotificationEventV1 event = buildNotificationEvent(
         NotificationType.TASK_ASSIGNED,
-        Instant.now(),
-        new NotificationEventV1.Producer("task-service", "1.0"),
-        UUID.randomUUID().toString(), // correlationId
-        "task-assigned-" + task.getId() + "-" + UUID.randomUUID(), // idempotencyKey
+        task,
         new NotificationEventV1.Audience(
             List.of(new NotificationEventV1.Audience.UserIds(List.of(task.getUserId())))
         ),
-        new NotificationEventV1.Entities(
-            task.getId(),
-            task.getProjectId(),
-            null, // actorUserId - could be the user who created/updated the task
-            task.getUserId()
-        ),
+        new NotificationEventV1.Entities(task.getId(), task.getProjectId(), null, task.getUserId()),
         Map.of(
-            "taskName", task.getName() != null ? task.getName() : "Unnamed Task",
-            "taskDescription", task.getContent() != null ? task.getContent() : ""
-            // projectName will be resolved by notification-service via gRPC
-        ),
-        new NotificationEventV1.Delivery(
-            List.of(NotificationEventV1.Channel.EMAIL),
-            NotificationEventV1.Priority.NORMAL
+            "taskName", getTaskName(task),
+            "taskDescription", getTaskDescription(task)
         )
     );
 
-    taskEventPublisher.publishTaskAssigned(event);
+    taskEventPublisher.publish(event);
   }
 
   private void publishTaskStatusUpdatedEvent(Task task, TaskStatus oldStatus) {
@@ -247,36 +231,21 @@ public class TaskServiceImp implements TaskService {
       return; // No project, no notification
     }
 
-    NotificationEventV1 event = new NotificationEventV1(
-        1, // schema version
-        UUID.randomUUID().toString(), // eventId
+    NotificationEventV1 event = buildNotificationEvent(
         NotificationType.TASK_STATUS_UPDATED,
-        Instant.now(),
-        new NotificationEventV1.Producer("task-service", "1.0"),
-        UUID.randomUUID().toString(), // correlationId
-        "task-status-updated-" + task.getId() + "-" + UUID.randomUUID(), // idempotencyKey
+        task,
         new NotificationEventV1.Audience(
-            // Notify project owner when task status changes
             List.of(new NotificationEventV1.Audience.ProjectOwners(task.getProjectId()))
         ),
-        new NotificationEventV1.Entities(
-            task.getId(),
-            task.getProjectId(),
-            task.getUserId(), // actorUserId - the user who changed the status
-            null // targetUserId - project owner will be resolved by notification-service
-        ),
+        new NotificationEventV1.Entities(task.getId(), task.getProjectId(), task.getUserId(), null),
         Map.of(
-            "taskName", task.getName() != null ? task.getName() : "Unnamed Task",
+            "taskName", getTaskName(task),
             "oldStatus", oldStatus != null ? oldStatus.name() : "",
             "newStatus", task.getStatus() != null ? task.getStatus().name() : ""
-        ),
-        new NotificationEventV1.Delivery(
-            List.of(NotificationEventV1.Channel.EMAIL),
-            NotificationEventV1.Priority.NORMAL
         )
     );
 
-    taskEventPublisher.publishTaskStatusUpdated(event);
+    taskEventPublisher.publish(event);
   }
 
   private void publishTaskUpdatedEvent(Task task) {
@@ -284,33 +253,55 @@ public class TaskServiceImp implements TaskService {
       return; // No assignee, no notification
     }
 
-    NotificationEventV1 event = new NotificationEventV1(
-        1, // schema version
-        UUID.randomUUID().toString(), // eventId
+    NotificationEventV1 event = buildNotificationEvent(
         NotificationType.TASK_UPDATED,
-        Instant.now(),
-        new NotificationEventV1.Producer("task-service", "1.0"),
-        UUID.randomUUID().toString(), // correlationId
-        "task-updated-" + task.getId() + "-" + UUID.randomUUID(), // idempotencyKey
+        task,
         new NotificationEventV1.Audience(
             List.of(new NotificationEventV1.Audience.UserIds(List.of(task.getUserId())))
         ),
-        new NotificationEventV1.Entities(
-            task.getId(),
-            task.getProjectId(),
-            null, // actorUserId
-            task.getUserId()
-        ),
+        new NotificationEventV1.Entities(task.getId(), task.getProjectId(), null, task.getUserId()),
         Map.of(
-            "taskName", task.getName() != null ? task.getName() : "Unnamed Task",
-            "taskDescription", task.getContent() != null ? task.getContent() : ""
-        ),
+            "taskName", getTaskName(task),
+            "taskDescription", getTaskDescription(task)
+        )
+    );
+
+    taskEventPublisher.publish(event);
+  }
+
+  /**
+   * Build a notification event with common fields.
+   */
+  private NotificationEventV1 buildNotificationEvent(
+      NotificationType type,
+      Task task,
+      NotificationEventV1.Audience audience,
+      NotificationEventV1.Entities entities,
+      Map<String, Object> attributes) {
+    
+    return new NotificationEventV1(
+        1, // schema version
+        UUID.randomUUID().toString(),
+        type,
+        Instant.now(),
+        new NotificationEventV1.Producer("task-service", "1.0"),
+        UUID.randomUUID().toString(),
+        type.name().toLowerCase() + "-" + task.getId() + "-" + UUID.randomUUID(),
+        audience,
+        entities,
+        attributes,
         new NotificationEventV1.Delivery(
             List.of(NotificationEventV1.Channel.EMAIL),
             NotificationEventV1.Priority.NORMAL
         )
     );
+  }
 
-    taskEventPublisher.publishTaskUpdated(event);
+  private String getTaskName(Task task) {
+    return task.getName() != null ? task.getName() : "Unnamed Task";
+  }
+
+  private String getTaskDescription(Task task) {
+    return task.getContent() != null ? task.getContent() : "";
   }
 }
