@@ -16,6 +16,9 @@ dependencies {
   
     implementation project(':proto-common')
     
+    // Kafka
+    implementation 'org.springframework.kafka:spring-kafka'
+    
     // gRPC: server (to expose services) + client (to call user-service)
     implementation 'net.devh:grpc-server-spring-boot-starter:3.1.0.RELEASE'
     implementation 'net.devh:grpc-client-spring-boot-starter:3.1.0.RELEASE'

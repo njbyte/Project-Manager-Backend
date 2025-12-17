@@ -19,6 +19,7 @@ import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
+import com.taskmanager.event.NotificationEventPublisher;
 import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.grpc.GrpcUserDto;
@@ -51,6 +52,7 @@ class ProjectServiceImplTest {
   @Mock private ProjectMemberRepository projectMemberRepository;
   @Mock private ProjectMapper projectMapper;
   @Mock private UserGrpcClient userGrpcClient;
+  @Mock private NotificationEventPublisher notificationEventPublisher;
   @InjectMocks private ProjectServiceImpl projectService;
 
   private Project testProject;
@@ -166,25 +168,27 @@ class ProjectServiceImplTest {
   @Test
   void deleteProject_ExistingId_DeletesProject() {
     // Arrange
-    when(projectRepository.existsById(1L)).thenReturn(true);
+    when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
     doNothing().when(projectRepository).deleteById(1L);
 
     // Act
     projectService.deleteProject(1L);
 
     // Assert
-    verify(projectRepository, times(1)).existsById(1L);
+    verify(projectRepository, times(1)).findById(1L);
     verify(projectRepository, times(1)).deleteById(1L);
+    verify(notificationEventPublisher, times(1)).publishProjectDeletedEvent(
+        anyLong(), any(), anyList(), anyLong());
   }
 
   @Test
   void deleteProject_NonExistingId_ThrowsResourceNotFoundException() {
     // Arrange
-    when(projectRepository.existsById(999L)).thenReturn(false);
+    when(projectRepository.findById(999L)).thenReturn(Optional.empty());
 
     // Act & Assert
     assertThrows(ResourceNotFoundException.class, () -> projectService.deleteProject(999L));
-    verify(projectRepository, times(1)).existsById(999L);
+    verify(projectRepository, times(1)).findById(999L);
     verify(projectRepository, never()).deleteById(anyLong());
   }
 

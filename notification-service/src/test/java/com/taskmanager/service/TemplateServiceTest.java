@@ -46,7 +46,8 @@ class TemplateServiceTest {
                 new TaskStatusUpdatedTemplate(),
                 new TaskUpdatedTemplate(),
                 new ProjectMemberAddedTemplate(),
-                new ProjectMemberRemovedTemplate()
+                new ProjectMemberRemovedTemplate(),
+                new ProjectDeletedTemplate()
         );
         templateService = new TemplateService(projectClient, templates);
     }
@@ -281,6 +282,94 @@ class TemplateServiceTest {
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
             assertFalse(message.body().contains("Reason:"));
+        }
+    }
+
+    @Nested
+    @DisplayName("PROJECT_DELETED Template Tests")
+    class ProjectDeletedTemplateTests {
+
+        @Test
+        @DisplayName("Should render project deleted email with all details")
+        void shouldRenderProjectDeletedEmailWithAllDetails() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_DELETED,
+                    Map.of(
+                            "projectName", "Important Project",
+                            "memberCount", 5
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "Admin User");
+
+            assertTrue(message.subject().contains("⚠️"));
+            assertTrue(message.subject().contains("Project Deleted"));
+            assertTrue(message.subject().contains("Important Project"));
+            assertTrue(message.body().contains("Important Project"));
+            assertTrue(message.body().contains("Admin User"));
+            assertTrue(message.body().contains("5 member(s)"));
+            assertTrue(message.body().contains("deleted"));
+        }
+
+        @Test
+        @DisplayName("Should render project deleted email without actor name")
+        void shouldRenderProjectDeletedWithoutActorName() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_DELETED,
+                    Map.of("projectName", "Test Project")
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, null);
+
+            assertTrue(message.body().contains("A project administrator"));
+        }
+
+        @Test
+        @DisplayName("Should include consequences information")
+        void shouldIncludeConsequencesInfo() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_DELETED,
+                    Map.of("projectName", "Deleted Project")
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
+
+            assertTrue(message.body().contains("tasks associated with this project have been removed"));
+            assertTrue(message.body().contains("no longer have access"));
+        }
+
+        @Test
+        @DisplayName("Should not show member count when zero")
+        void shouldNotShowMemberCountWhenZero() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_DELETED,
+                    Map.of(
+                            "projectName", "Empty Project",
+                            "memberCount", 0
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
+
+            assertFalse(message.body().contains("Team Size:"));
+        }
+
+        @Test
+        @DisplayName("Should include recipient name in greeting")
+        void shouldIncludeRecipientName() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_DELETED,
+                    Map.of("projectName", "Project")
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
+
+            assertTrue(message.body().contains("Dear John Doe"));
         }
     }
 
