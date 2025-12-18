@@ -276,7 +276,7 @@ class TemplateServiceTest {
     class ProjectMemberAddedTemplateTests {
 
         @Test
-        @DisplayName("Should render project member added email")
+        @DisplayName("Should render project member added HTML email")
         void shouldRenderProjectMemberAddedEmail() {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.PROJECT_MEMBER_ADDED,
@@ -286,10 +286,28 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
+            assertTrue(message.isHtml(), "Project member added email should be HTML");
             assertTrue(message.subject().contains("🎉"));
             assertTrue(message.subject().contains("New Project"));
             assertTrue(message.body().contains("Welcome"));
             assertTrue(message.body().contains("added to a new project"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
+            assertTrue(message.body().contains("Syncro"));
+        }
+
+        @Test
+        @DisplayName("Should escape HTML special characters in project member added template")
+        void shouldEscapeHtmlSpecialCharactersInProjectMemberAdded() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_MEMBER_ADDED,
+                    Map.of("projectName", "Project <script>xss</script>")
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
+
+            assertTrue(message.body().contains("&lt;script&gt;"));
+            assertFalse(message.body().contains("<script>xss"));
         }
     }
 
@@ -298,7 +316,7 @@ class TemplateServiceTest {
     class ProjectMemberRemovedTemplateTests {
 
         @Test
-        @DisplayName("Should render project member removed email with reason")
+        @DisplayName("Should render project member removed HTML email with reason")
         void shouldRenderProjectMemberRemovedWithReason() {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.PROJECT_MEMBER_REMOVED,
@@ -311,10 +329,12 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
+            assertTrue(message.isHtml(), "Project member removed email should be HTML");
             assertTrue(message.subject().contains("📢"));
             assertTrue(message.subject().contains("Old Project"));
             assertTrue(message.body().contains("removed from a project"));
             assertTrue(message.body().contains("Project completed"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
         }
 
         @Test
@@ -328,7 +348,7 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
-            assertFalse(message.body().contains("Reason:"));
+            assertFalse(message.body().contains("Reason"));
         }
     }
 
@@ -337,7 +357,7 @@ class TemplateServiceTest {
     class ProjectDeletedTemplateTests {
 
         @Test
-        @DisplayName("Should render project deleted email with all details")
+        @DisplayName("Should render project deleted HTML email with all details")
         void shouldRenderProjectDeletedEmailWithAllDetails() {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.PROJECT_DELETED,
@@ -350,6 +370,7 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "Admin User");
 
+            assertTrue(message.isHtml(), "Project deleted email should be HTML");
             assertTrue(message.subject().contains("⚠️"));
             assertTrue(message.subject().contains("Project Deleted"));
             assertTrue(message.subject().contains("Important Project"));
@@ -357,6 +378,7 @@ class TemplateServiceTest {
             assertTrue(message.body().contains("Admin User"));
             assertTrue(message.body().contains("5 member(s)"));
             assertTrue(message.body().contains("deleted"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
         }
 
         @Test
@@ -402,7 +424,7 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
-            assertFalse(message.body().contains("Team Size:"));
+            assertFalse(message.body().contains("Team Size"));
         }
 
         @Test
@@ -416,7 +438,22 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
-            assertTrue(message.body().contains("Dear John Doe"));
+            assertTrue(message.body().contains("John Doe"));
+        }
+
+        @Test
+        @DisplayName("Should escape HTML special characters in project deleted template")
+        void shouldEscapeHtmlSpecialCharactersInProjectDeleted() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PROJECT_DELETED,
+                    Map.of("projectName", "Project <script>xss</script>")
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "Attacker <script>");
+
+            assertTrue(message.body().contains("&lt;script&gt;"));
+            assertFalse(message.body().contains("<script>xss"));
         }
     }
 
