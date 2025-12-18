@@ -6,5 +6,13 @@ import com.taskmanager.events.NotificationEventV1;
 public record NotificationMessage(
         NotificationEventV1.Channel channel,
         String subject,
-        String body
-) {}
+        String body,
+        boolean isHtml
+) {
+    /**
+     * Constructor for backward compatibility - defaults to plain text.
+     */
+    public NotificationMessage(NotificationEventV1.Channel channel, String subject, String body) {
+        this(channel, subject, body, false);
+    }
+}

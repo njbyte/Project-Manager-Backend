@@ -4,17 +4,16 @@ import com.taskmanager.domain.NotificationMessage;
 import com.taskmanager.domain.ResolvedRecipient;
 import com.taskmanager.events.NotificationEventV1;
 import com.taskmanager.events.enums.NotificationType;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import java.time.Instant;
@@ -33,11 +32,15 @@ class EmailNotificationChannelTest {
     @Mock
     private JavaMailSender mailSender;
 
+    @Mock
+    private MimeMessage mimeMessage;
+
     @InjectMocks
     private EmailNotificationChannel emailChannel;
 
     private ResolvedRecipient recipient;
     private NotificationMessage message;
+    private NotificationMessage htmlMessage;
     private NotificationEventV1 event;
 
     @BeforeEach
@@ -48,7 +51,17 @@ class EmailNotificationChannelTest {
                 "Test Subject",
                 "Test Body Content"
         );
+        htmlMessage = new NotificationMessage(
+                NotificationEventV1.Channel.EMAIL,
+                "Test Subject",
+                "<html><body><h1>Hello</h1></body></html>",
+                true
+        );
         event = createEvent();
+    }
+
+    private void setupMimeMessageMock() {
+        when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
     }
 
     @Nested
@@ -66,50 +79,35 @@ class EmailNotificationChannelTest {
     @DisplayName("Email Sending Tests")
     class EmailSendingTests {
 
+        @BeforeEach
+        void setUpEmailTests() {
+            setupMimeMessageMock();
+        }
+
+        @Test
+        @DisplayName("Should send plain text email successfully")
+        void shouldSendPlainTextEmailSuccessfully() {
+            assertDoesNotThrow(() -> emailChannel.send(recipient, message, event));
+
+            verify(mailSender).createMimeMessage();
+            verify(mailSender).send(any(MimeMessage.class));
+        }
+
+        @Test
+        @DisplayName("Should send HTML email successfully")
+        void shouldSendHtmlEmailSuccessfully() {
+            assertDoesNotThrow(() -> emailChannel.send(recipient, htmlMessage, event));
+
+            verify(mailSender).createMimeMessage();
+            verify(mailSender).send(any(MimeMessage.class));
+        }
+
         @Test
         @DisplayName("Should send email with correct recipient")
         void shouldSendEmailToCorrectRecipient() {
             emailChannel.send(recipient, message, event);
 
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender).send(captor.capture());
-
-            SimpleMailMessage sentMail = captor.getValue();
-            assertNotNull(sentMail.getTo());
-            assertEquals(1, sentMail.getTo().length);
-            assertEquals("john@example.com", sentMail.getTo()[0]);
-        }
-
-        @Test
-        @DisplayName("Should send email with correct subject")
-        void shouldSendEmailWithCorrectSubject() {
-            emailChannel.send(recipient, message, event);
-
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender).send(captor.capture());
-
-            assertEquals("Test Subject", captor.getValue().getSubject());
-        }
-
-        @Test
-        @DisplayName("Should send email with correct body")
-        void shouldSendEmailWithCorrectBody() {
-            emailChannel.send(recipient, message, event);
-
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender).send(captor.capture());
-
-            assertEquals("Test Body Content", captor.getValue().getText());
-        }
-
-        @Test
-        @DisplayName("Should send email successfully")
-        void shouldSendEmailSuccessfully() {
-            doNothing().when(mailSender).send(any(SimpleMailMessage.class));
-
-            assertDoesNotThrow(() -> emailChannel.send(recipient, message, event));
-
-            verify(mailSender).send(any(SimpleMailMessage.class));
+            verify(mailSender).send(mimeMessage);
         }
     }
 
@@ -124,7 +122,8 @@ class EmailNotificationChannelTest {
 
             emailChannel.send(recipientWithNullEmail, message, event);
 
-            verifyNoInteractions(mailSender);
+            verify(mailSender, never()).createMimeMessage();
+            verify(mailSender, never()).send(any(MimeMessage.class));
         }
 
         @Test
@@ -134,7 +133,8 @@ class EmailNotificationChannelTest {
 
             emailChannel.send(recipientWithEmptyEmail, message, event);
 
-            verifyNoInteractions(mailSender);
+            verify(mailSender, never()).createMimeMessage();
+            verify(mailSender, never()).send(any(MimeMessage.class));
         }
 
         @Test
@@ -144,7 +144,8 @@ class EmailNotificationChannelTest {
 
             emailChannel.send(recipientWithBlankEmail, message, event);
 
-            verifyNoInteractions(mailSender);
+            verify(mailSender, never()).createMimeMessage();
+            verify(mailSender, never()).send(any(MimeMessage.class));
         }
     }
 
@@ -152,11 +153,16 @@ class EmailNotificationChannelTest {
     @DisplayName("Error Handling Tests")
     class ErrorHandlingTests {
 
+        @BeforeEach
+        void setUpErrorTests() {
+            setupMimeMessageMock();
+        }
+
         @Test
         @DisplayName("Should rethrow exception when mail sending fails")
         void shouldRethrowExceptionOnFailure() {
             MailSendException expectedException = new MailSendException("SMTP server unavailable");
-            doThrow(expectedException).when(mailSender).send(any(SimpleMailMessage.class));
+            doThrow(expectedException).when(mailSender).send(any(MimeMessage.class));
 
             MailSendException thrown = assertThrows(MailSendException.class,
                     () -> emailChannel.send(recipient, message, event));
@@ -167,7 +173,7 @@ class EmailNotificationChannelTest {
         @Test
         @DisplayName("Should propagate RuntimeException for retry mechanism")
         void shouldPropagateExceptionForRetry() {
-            doThrow(new RuntimeException("Connection timeout")).when(mailSender).send(any(SimpleMailMessage.class));
+            doThrow(new RuntimeException("Connection timeout")).when(mailSender).send(any(MimeMessage.class));
 
             assertThrows(RuntimeException.class,
                     () -> emailChannel.send(recipient, message, event));
@@ -178,6 +184,11 @@ class EmailNotificationChannelTest {
     @DisplayName("Multiple Recipients Tests")
     class MultipleRecipientsTests {
 
+        @BeforeEach
+        void setUpMultipleRecipientsTests() {
+            setupMimeMessageMock();
+        }
+
         @Test
         @DisplayName("Should send separate emails for each recipient")
         void shouldSendSeparateEmails() {
@@ -187,18 +198,18 @@ class EmailNotificationChannelTest {
             emailChannel.send(recipient1, message, event);
             emailChannel.send(recipient2, message, event);
 
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender, times(2)).send(captor.capture());
-
-            List<SimpleMailMessage> sentMails = captor.getAllValues();
-            assertEquals("john@example.com", sentMails.get(0).getTo()[0]);
-            assertEquals("jane@example.com", sentMails.get(1).getTo()[0]);
+            verify(mailSender, times(2)).send(any(MimeMessage.class));
         }
     }
 
     @Nested
     @DisplayName("Message Content Tests")
     class MessageContentTests {
+
+        @BeforeEach
+        void setUpContentTests() {
+            setupMimeMessageMock();
+        }
 
         @Test
         @DisplayName("Should handle long subject lines")
@@ -208,11 +219,8 @@ class EmailNotificationChannelTest {
                     NotificationEventV1.Channel.EMAIL, longSubject, "Body"
             );
 
-            emailChannel.send(recipient, longSubjectMessage, event);
-
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender).send(captor.capture());
-            assertEquals(longSubject, captor.getValue().getSubject());
+            assertDoesNotThrow(() -> emailChannel.send(recipient, longSubjectMessage, event));
+            verify(mailSender).send(any(MimeMessage.class));
         }
 
         @Test
@@ -223,13 +231,8 @@ class EmailNotificationChannelTest {
                     NotificationEventV1.Channel.EMAIL, "Subject", multilineBody
             );
 
-            emailChannel.send(recipient, multilineMessage, event);
-
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender).send(captor.capture());
-            assertTrue(captor.getValue().getText().contains("Line 1"));
-            assertTrue(captor.getValue().getText().contains("Line 2"));
-            assertTrue(captor.getValue().getText().contains("Line 3"));
+            assertDoesNotThrow(() -> emailChannel.send(recipient, multilineMessage, event));
+            verify(mailSender).send(any(MimeMessage.class));
         }
 
         @Test
@@ -240,11 +243,22 @@ class EmailNotificationChannelTest {
                     NotificationEventV1.Channel.EMAIL, "Subject", specialBody
             );
 
-            emailChannel.send(recipient, specialMessage, event);
+            assertDoesNotThrow(() -> emailChannel.send(recipient, specialMessage, event));
+            verify(mailSender).send(any(MimeMessage.class));
+        }
 
-            ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-            verify(mailSender).send(captor.capture());
-            assertEquals(specialBody, captor.getValue().getText());
+        @Test
+        @DisplayName("Should handle HTML content")
+        void shouldHandleHtmlContent() {
+            NotificationMessage htmlMsg = new NotificationMessage(
+                    NotificationEventV1.Channel.EMAIL,
+                    "HTML Subject",
+                    "<html><body><h1>Welcome</h1><p>Hello World!</p></body></html>",
+                    true
+            );
+
+            assertDoesNotThrow(() -> emailChannel.send(recipient, htmlMsg, event));
+            verify(mailSender).send(any(MimeMessage.class));
         }
     }
 

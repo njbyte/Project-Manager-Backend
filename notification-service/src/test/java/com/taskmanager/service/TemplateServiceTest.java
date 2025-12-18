@@ -57,7 +57,7 @@ class TemplateServiceTest {
     class TaskAssignedTemplateTests {
 
         @Test
-        @DisplayName("Should render task assigned email with all attributes")
+        @DisplayName("Should render task assigned HTML email with all attributes")
         void shouldRenderTaskAssignedEmail() {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.TASK_ASSIGNED,
@@ -73,12 +73,15 @@ class TemplateServiceTest {
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
             assertEquals(NotificationEventV1.Channel.EMAIL, message.channel());
+            assertTrue(message.isHtml(), "Task assigned email should be HTML");
             assertTrue(message.subject().contains("Implement Login Feature"));
             assertTrue(message.body().contains("John Doe"));
             assertTrue(message.body().contains("Implement Login Feature"));
             assertTrue(message.body().contains("Create login functionality"));
             assertTrue(message.body().contains("MyProject"));
             assertTrue(message.body().contains("Admin User"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
+            assertTrue(message.body().contains("Syncro"));
         }
 
         @Test
@@ -94,7 +97,7 @@ class TemplateServiceTest {
 
             assertTrue(message.subject().contains("Simple Task"));
             assertTrue(message.body().contains("Simple Task"));
-            assertFalse(message.body().contains("Assigned by:")); // No assignedBy
+            assertFalse(message.body().contains("Assigned by")); // No assignedBy section
         }
 
         @Test
@@ -108,6 +111,26 @@ class TemplateServiceTest {
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
             assertTrue(message.subject().contains("Unnamed Task"));
+        }
+
+        @Test
+        @DisplayName("Should escape HTML special characters in task assigned template")
+        void shouldEscapeHtmlSpecialCharacters() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.TASK_ASSIGNED,
+                    Map.of(
+                            "taskName", "Task <script>alert('xss')</script>",
+                            "taskDescription", "Description with & and <tags>",
+                            "projectName", "Project \"Test\""
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
+
+            assertTrue(message.body().contains("&lt;script&gt;"));
+            assertTrue(message.body().contains("&amp;"));
+            assertFalse(message.body().contains("<script>"));
         }
     }
 
@@ -141,7 +164,7 @@ class TemplateServiceTest {
     class TaskStatusUpdatedTemplateTests {
 
         @Test
-        @DisplayName("Should render task status updated email with status transition")
+        @DisplayName("Should render task status updated HTML email with status transition")
         void shouldRenderStatusTransition() {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.TASK_STATUS_UPDATED,
@@ -156,10 +179,13 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "Developer User");
 
+            assertTrue(message.isHtml(), "Task status updated email should be HTML");
             assertTrue(message.subject().contains("🔄"));
             assertTrue(message.subject().contains("Bug Fix"));
-            assertTrue(message.body().contains("IN_PROGRESS → COMPLETED"));
+            assertTrue(message.body().contains("IN_PROGRESS"));
+            assertTrue(message.body().contains("COMPLETED"));
             assertTrue(message.body().contains("Developer User"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
         }
 
         @Test
@@ -176,7 +202,7 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
-            assertFalse(message.body().contains("Updated by:"));
+            assertFalse(message.body().contains("Updated by"));
         }
 
         @Test
@@ -193,7 +219,8 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "Jane Smith");
 
-            assertTrue(message.body().contains("Updated by: Jane Smith"));
+            assertTrue(message.body().contains("Updated by"));
+            assertTrue(message.body().contains("Jane Smith"));
         }
     }
 
@@ -202,7 +229,7 @@ class TemplateServiceTest {
     class TaskUpdatedTemplateTests {
 
         @Test
-        @DisplayName("Should render task updated email")
+        @DisplayName("Should render task updated HTML email")
         void shouldRenderTaskUpdatedEmail() {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.TASK_UPDATED,
@@ -216,11 +243,31 @@ class TemplateServiceTest {
             NotificationMessage message = templateService.render(
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
+            assertTrue(message.isHtml(), "Task updated email should be HTML");
             assertTrue(message.subject().contains("✏️"));
             assertTrue(message.subject().contains("Updated Task"));
             assertTrue(message.body().contains("assigned to has been updated"));
             assertTrue(message.body().contains("New description"));
             assertTrue(message.body().contains("ProjectX"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
+        }
+
+        @Test
+        @DisplayName("Should escape HTML special characters in task updated template")
+        void shouldEscapeHtmlSpecialCharactersInTaskUpdated() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.TASK_UPDATED,
+                    Map.of(
+                            "taskName", "Task <script>alert('xss')</script>",
+                            "taskDescription", "Desc with & and <tags>"
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
+
+            assertTrue(message.body().contains("&lt;script&gt;"));
+            assertFalse(message.body().contains("<script>alert"));
         }
     }
 

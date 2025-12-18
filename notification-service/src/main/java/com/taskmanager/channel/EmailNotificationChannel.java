@@ -4,10 +4,12 @@ package com.taskmanager.channel;
 import com.taskmanager.events.NotificationEventV1;
 import com.taskmanager.domain.NotificationMessage;
 import com.taskmanager.domain.ResolvedRecipient;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 /** EMAIL channel implementation (synchronous for now; later async + retry/backoff). */
@@ -37,13 +39,18 @@ public class EmailNotificationChannel implements NotificationChannel {
         logger.info("Preparing email to: {}, subject: {}", recipient.email(), message.subject());
 
         try {
-            SimpleMailMessage mail = new SimpleMailMessage();
-            mail.setTo(recipient.email());
-            mail.setSubject(message.subject());
-            mail.setText(message.body());
+            MimeMessage mimeMessage = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, "UTF-8");
+            
+            helper.setTo(recipient.email());
+            helper.setSubject(message.subject());
+            helper.setText(message.body(), message.isHtml());
 
-            mailSender.send(mail);
+            mailSender.send(mimeMessage);
             logger.info("Successfully sent email to: {}", recipient.email());
+        } catch (MessagingException e) {
+            logger.error("Failed to send email to {}: {}", recipient.email(), e.getMessage(), e);
+            throw new RuntimeException("Failed to send email", e);
         } catch (Exception e) {
             logger.error("Failed to send email to {}: {}", recipient.email(), e.getMessage(), e);
             throw e; // Re-throw to allow retry mechanism
