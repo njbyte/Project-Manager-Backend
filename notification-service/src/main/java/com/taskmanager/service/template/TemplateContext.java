@@ -28,11 +28,31 @@ public record TemplateContext(
     }
 
     public String oldStatus() {
-        return getString("oldStatus", "");
+        return formatStatus(getString("oldStatus", ""));
     }
 
     public String newStatus() {
-        return getString("newStatus", "");
+        return formatStatus(getString("newStatus", ""));
+    }
+
+    /**
+     * Converts raw status enum values to user-friendly display names.
+     * TODO -> Open
+     * IN_PROGRESS -> In Progress
+     * DONE -> Closed
+     * ARCHIVED -> Archived
+     */
+    private String formatStatus(String rawStatus) {
+        if (rawStatus == null || rawStatus.isBlank()) {
+            return "";
+        }
+        return switch (rawStatus.toUpperCase()) {
+            case "TODO" -> "Open";
+            case "IN_PROGRESS" -> "In Progress";
+            case "DONE" -> "Closed";
+            case "ARCHIVED" -> "Archived";
+            default -> rawStatus;
+        };
     }
 
     private String getString(String key, String defaultValue) {

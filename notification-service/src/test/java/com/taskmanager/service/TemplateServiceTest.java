@@ -42,7 +42,6 @@ class TemplateServiceTest {
         // Initialize with all template implementations
         List<EmailTemplate> templates = List.of(
                 new TaskAssignedTemplate(),
-                new TaskCompletedTemplate(),
                 new TaskStatusUpdatedTemplate(),
                 new TaskUpdatedTemplate(),
                 new ProjectMemberAddedTemplate(),
@@ -135,31 +134,6 @@ class TemplateServiceTest {
     }
 
     @Nested
-    @DisplayName("TASK_COMPLETED Template Tests")
-    class TaskCompletedTemplateTests {
-
-        @Test
-        @DisplayName("Should render task completed email")
-        void shouldRenderTaskCompletedEmail() {
-            NotificationEventV1 event = createEventWithAttributes(
-                    NotificationType.TASK_COMPLETED,
-                    Map.of(
-                            "taskName", "Code Review",
-                            "projectName", "Backend API"
-                    )
-            );
-
-            NotificationMessage message = templateService.render(
-                    event, NotificationEventV1.Channel.EMAIL, recipient, "");
-
-            assertTrue(message.subject().contains("✅"));
-            assertTrue(message.subject().contains("Code Review"));
-            assertTrue(message.body().contains("completed"));
-            assertTrue(message.body().contains("Backend API"));
-        }
-    }
-
-    @Nested
     @DisplayName("TASK_STATUS_UPDATED Template Tests")
     class TaskStatusUpdatedTemplateTests {
 
@@ -172,7 +146,7 @@ class TemplateServiceTest {
                             "taskName", "Bug Fix",
                             "projectName", "Core Module",
                             "oldStatus", "IN_PROGRESS",
-                            "newStatus", "COMPLETED"
+                            "newStatus", "DONE"
                     )
             );
 
@@ -182,8 +156,8 @@ class TemplateServiceTest {
             assertTrue(message.isHtml(), "Task status updated email should be HTML");
             assertTrue(message.subject().contains("🔄"));
             assertTrue(message.subject().contains("Bug Fix"));
-            assertTrue(message.body().contains("IN_PROGRESS"));
-            assertTrue(message.body().contains("COMPLETED"));
+            assertTrue(message.body().contains("In Progress")); // Formatted status
+            assertTrue(message.body().contains("Closed")); // Formatted status (DONE -> Closed)
             assertTrue(message.body().contains("Developer User"));
             assertTrue(message.body().contains("<!DOCTYPE html>"));
         }

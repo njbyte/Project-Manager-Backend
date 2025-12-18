@@ -2,8 +2,7 @@ package com.taskmanager.events.enums;
 
 public enum NotificationType {
     TASK_ASSIGNED,
-    TASK_COMPLETED,          // notify project owner, watchers, etc
-    TASK_STATUS_UPDATED,     // notify assignee when task status changes
+    TASK_STATUS_UPDATED,     // notify project owner when task status changes
     TASK_UPDATED,            // notify assignee when task is edited
     PROJECT_MEMBER_ADDED,
     PROJECT_MEMBER_REMOVED,
