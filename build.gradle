@@ -55,6 +55,10 @@ subprojects {
             def profile = project.findProperty('profile') ?: 'dev'
             args = ["--spring.profiles.active=${profile}"]
         }
+        tasks.withType(Test).configureEach {
+            def profile = project.findProperty('profile') ?: rootProject.ext.defaultProfile
+            systemProperty 'spring.profiles.active', profile
+        }
     } 
 }
 
