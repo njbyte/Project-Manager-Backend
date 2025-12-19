@@ -1,0 +1,36 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/task_db
+    username: postgres
+    password: password
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: 0 # Random HTTP port
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    instance-id: ${spring.application.name}:${random.uuid}
+    prefer-ip-address: true
+    metadata-map:
+      gRPC_port: 9092 # Unique port for Localhost
+
+grpc:
+  server:
+    port: 9092
+  client:
+    # In Dev, we ask Eureka "Where is user-service?"
+    user-service:
+      negotiation-type: plaintext
+      address: "discovery:///user-service"
+    project-service:
+      negotiation-type: plaintext
+      address: "discovery:///project-service"

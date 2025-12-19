@@ -5,4 +5,4 @@ plugins {
 }
 
 rootProject.name = 'myapp'
-include('user-service', 'project-service', 'task-service', 'service-discovery', 'api-gateway','proto-common', 'notification-service')
+include('user-service', 'project-service', 'task-service', 'service-discovery', 'api-gateway','proto-common')

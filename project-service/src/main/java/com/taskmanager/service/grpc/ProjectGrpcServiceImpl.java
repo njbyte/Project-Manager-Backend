@@ -6,16 +6,14 @@ import com.taskmanager.grpc.ProjectServiceGrpcGrpc.ProjectServiceGrpcImplBase;
 import com.taskmanager.repository.ProjectMemberRepository;
 import io.grpc.stub.StreamObserver;
 import lombok.AllArgsConstructor;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import net.devh.boot.grpc.server.service.GrpcService;
 
-@Service
+@GrpcService
 @AllArgsConstructor
 public class ProjectGrpcServiceImpl extends ProjectServiceGrpcImplBase {
   private final ProjectMemberRepository projectMemberRepository;
 
   @Override
-  @Transactional
   public void checkProjectMembership(
       ProjectMembershipRequest request,
       StreamObserver<ProjectMembershipResponse> responseObserver) {
