@@ -3,7 +3,6 @@ package com.taskmanager.service;
 import com.taskmanager.client.ProjectClient;
 import com.taskmanager.client.UserClient;
 import com.taskmanager.domain.ResolvedAudience;
-import com.taskmanager.domain.ResolvedRecipient;
 import com.taskmanager.dto.ProjectDto;
 import com.taskmanager.dto.UserDto;
 import com.taskmanager.events.NotificationEventV1;

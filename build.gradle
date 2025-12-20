@@ -2,6 +2,11 @@ plugins {
     id 'org.springframework.boot' version '3.5.7' apply false
     id 'io.spring.dependency-management' version '1.1.7' apply false
 }
+
+ext {
+    defaultProfile = 'dev'
+}
+
 allprojects {
     repositories {
         mavenCentral()
@@ -53,6 +58,7 @@ subprojects {
         implementation 'me.paulschwarz:spring-dotenv:4.0.0'
         
         testImplementation 'org.springframework.boot:spring-boot-starter-test'
+        testImplementation 'com.h2database:h2'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
 
@@ -74,8 +80,7 @@ subprojects {
             args = ["--spring.profiles.active=${profile}"]
         }
         tasks.withType(Test).configureEach {
-            def profile = project.findProperty('profile') ?: rootProject.ext.defaultProfile
-            systemProperty 'spring.profiles.active', profile
+            systemProperty 'spring.profiles.active', 'test'
         }
     } 
 }
