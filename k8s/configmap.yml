@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  # The DNS name of the database service inside Minikube
+  db_host: "postgres-service"
+  db_port: "5432"

@@ -66,6 +66,18 @@ subprojects {
             mavenBom "com.google.protobuf:protobuf-bom:${protobufVersion}"
         }
     }
+
+    plugins.withType(org.springframework.boot.gradle.plugin.SpringBootPlugin) {
+        // add -Pprofile=prod arg for production otherwise it will fall back to dev by default
+        tasks.named('bootRun') {
+            def profile = project.findProperty('profile') ?: 'dev'
+            args = ["--spring.profiles.active=${profile}"]
+        }
+        tasks.withType(Test).configureEach {
+            def profile = project.findProperty('profile') ?: rootProject.ext.defaultProfile
+            systemProperty 'spring.profiles.active', profile
+        }
+    } 
 }
 
 

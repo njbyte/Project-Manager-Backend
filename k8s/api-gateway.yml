@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: api-gateway:prod
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "prod"
+            # Because we check the jwt at the api gateway later currently it's set up in the shared application.yml
+            - name: JWT_SECRET
+              value: "vQtwi03LkJVn8koqVNHyAQQ/OanLOGSn0/LYCAUUwi3EcgpWB5Br3DOa9UA4YCNmvvVKkt57MXiiWpJ/j6O3DQ=="
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  type: LoadBalancer #if we removed this we can not use AWS loadbalancer, we must use port forwading using kublet then (mostly for local dev)
+  selector:
+    app: api-gateway
+  ports:
+    # This exposes the gateway on port 80 inside the cluster
+    # we can port-forward to it easily.
+    - name: http
+      port: 80
+      targetPort: 8080
