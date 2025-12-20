@@ -21,8 +21,7 @@ bin/
 !**/src/test/**/bin/
 
 .idea/
-notification-service/.env
-**/.env
+.env
 
 
 project-service/src/main/resources/db

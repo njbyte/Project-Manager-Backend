@@ -3,8 +3,8 @@ spring:
     name: "notification-service"
 
   datasource:
-    url: jdbc:postgresql://localhost:5438/notification_db
-    username: notif_admin
+    url: jdbc:postgresql://localhost:5433/notification_db
+    username: postgres_admin
     password: password
     driver-class-name: org.postgresql.Driver
 

@@ -103,7 +103,7 @@ if %ELAPSED% GEQ %MAX_WAIT% (
 
 REM Check health status of all containers
 set ALL_HEALTHY=1
-for %%c in (postgres-user-service postgres-project-service postgres-task-service) do (
+for %%c in (postgres) do (
     docker inspect --format="{{.State.Health.Status}}" %%c >nul 2>&1
     if errorlevel 1 (
         echo [%ELAPSED%s] Container %%c not found or not running
@@ -176,16 +176,16 @@ echo ============================================
 echo ✔ All services started successfully!
 echo ============================================
 echo.
-echo Database Containers (Docker):
-echo   - postgres-user-service    (localhost:5435)
-echo   - postgres-project-service (localhost:5436)
-echo   - postgres-task-service    (localhost:5437)
+echo Database Container (Docker):
+echo   - postgres (localhost:5433)
+echo     Databases: user_db, project_db, task_db, notification_db
 echo.
 echo Microservices (Gradle):
 echo   - Service Discovery
 echo   - User Service
 echo   - Project Service
 echo   - Task Service
+echo   - Notification Service
 echo   - API Gateway
 echo.
 echo Useful commands:

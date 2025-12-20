@@ -28,7 +28,7 @@ public class TaskStatusUpdatedTemplate implements EmailTemplate {
         String recipientName = recipient.name();
         int currentYear = Year.now().getValue();
 
-        String subject = "🔄 Task Status Updated: " + taskName;
+        String subject = " Task Status Updated: " + taskName;
 
         String htmlBody = buildHtmlEmail(recipientName, taskName, projectName, oldStatus, newStatus, actorName, currentYear);
 
@@ -60,7 +60,7 @@ public class TaskStatusUpdatedTemplate implements EmailTemplate {
         html.append("          <tr>\n");
         html.append("            <td style=\"background:#0891b2; padding:24px 32px;\">\n");
         html.append("              <h1 style=\"margin:0; font-size:20px; color:#ffffff; font-weight:600;\">\n");
-        html.append("                &#128260; Task Status Updated\n");
+        html.append("                Task Status Updated\n");
         html.append("              </h1>\n");
         html.append("              <p style=\"margin:6px 0 0; color:#a5f3fc; font-size:13px;\">\n");
         html.append("                Syncro &bull; Project Management Platform\n");

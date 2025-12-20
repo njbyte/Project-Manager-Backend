@@ -2,8 +2,8 @@ spring:
   application:
     name: "user-service"
   datasource:
-    url: jdbc:postgresql://localhost:5435/user_db
-    username: user_admin
+    url: jdbc:postgresql://localhost:5433/user_db
+    username: postgres_admin
     password: password
     driver-class-name: org.postgresql.Driver
   jpa:

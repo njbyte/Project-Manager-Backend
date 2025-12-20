@@ -154,7 +154,7 @@ class TemplateServiceTest {
                     event, NotificationEventV1.Channel.EMAIL, recipient, "Developer User");
 
             assertTrue(message.isHtml(), "Task status updated email should be HTML");
-            assertTrue(message.subject().contains("🔄"));
+            
             assertTrue(message.subject().contains("Bug Fix"));
             assertTrue(message.body().contains("In Progress")); // Formatted status
             assertTrue(message.body().contains("Closed")); // Formatted status (DONE -> Closed)
@@ -218,7 +218,7 @@ class TemplateServiceTest {
                     event, NotificationEventV1.Channel.EMAIL, recipient, "");
 
             assertTrue(message.isHtml(), "Task updated email should be HTML");
-            assertTrue(message.subject().contains("✏️"));
+            
             assertTrue(message.subject().contains("Updated Task"));
             assertTrue(message.body().contains("assigned to has been updated"));
             assertTrue(message.body().contains("New description"));

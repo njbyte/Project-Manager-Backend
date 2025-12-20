@@ -26,7 +26,7 @@ public class TaskUpdatedTemplate implements EmailTemplate {
         String recipientName = recipient.name();
         int currentYear = Year.now().getValue();
 
-        String subject = "✏️ Task Updated: " + taskName;
+        String subject = " Task Updated: " + taskName;
 
         String htmlBody = buildHtmlEmail(recipientName, taskName, taskDescription, projectName, currentYear);
 
