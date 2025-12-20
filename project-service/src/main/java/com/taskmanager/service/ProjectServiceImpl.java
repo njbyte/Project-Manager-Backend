@@ -7,6 +7,7 @@ import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
 import com.taskmanager.exception.ConflictException;
+import com.taskmanager.exception.ForbiddenException;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.ProjectMapper;
@@ -35,7 +36,6 @@ public class ProjectServiceImpl implements ProjectService {
   private UserGrpcClient userGrpcClient;
 
   @Override
-  @Transactional
   public ProjectResponse createProject(CreateProjectRequest request) {
     Long currentUserId = UserContextHolder.getUserId();
     Project project = projectMapper.toEntity(request);
@@ -45,22 +45,28 @@ public class ProjectServiceImpl implements ProjectService {
   }
 
   @Override
-  @Transactional(readOnly = true)
   public ProjectResponse getProject(Long id) {
+    Long currentUserId = UserContextHolder.getUserId();
     Project project =
         projectRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
+    if (!project.getOwnerId().equals(currentUserId)) {
+      throw new ForbiddenException();
+    }
     return projectMapper.toProjectResponseDto(project);
   }
 
   @Override
-  @Transactional
   public ProjectResponse updateProject(Long id, UpdateProjectRequest request) {
+    Long currentUserId = UserContextHolder.getUserId();
     Project project =
         projectRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
+    if (!project.getOwnerId().equals(currentUserId)) {
+      throw new ForbiddenException();
+    }
     project.setName(request.getName());
     project.setDescription(request.getDescription());
     Project updatedProject = projectRepository.save(project);
@@ -70,8 +76,13 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   @Transactional
   public void deleteProject(Long id) {
-    if (!projectRepository.existsById(id)) {
-      throw new ResourceNotFoundException("Project not found with id: " + id);
+    Long currentUserId = UserContextHolder.getUserId();
+    Project project =
+        projectRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Project Not found"));
+    if (!project.getOwnerId().equals(currentUserId)) {
+      throw new ForbiddenException();
     }
     projectRepository.deleteById(id);
   }
@@ -85,6 +96,10 @@ public class ProjectServiceImpl implements ProjectService {
             .orElseThrow(
                 () -> new ResourceNotFoundException("Project not found with id: " + projectId));
 
+    Long currentUser = UserContextHolder.getUserId();
+    if (!project.getOwnerId().equals(currentUser)) {
+      throw new ForbiddenException();
+    }
     if (projectMemberRepository.existsByIdUserIdAndIdProjectId(userId, projectId)) {
       throw new ConflictException(
           "User " + userId + " is already a member of project " + projectId);
@@ -116,6 +131,11 @@ public class ProjectServiceImpl implements ProjectService {
             .orElseThrow(
                 () -> new ResourceNotFoundException("Project not found with id: " + projectId));
 
+    Long currentUser = UserContextHolder.getUserId();
+    if (!project.getOwnerId().equals(currentUser)) {
+      throw new ForbiddenException();
+    }
+
     if (!projectMemberRepository.existsByIdUserIdAndIdProjectId(userId, projectId)) {
       throw new ResourceNotFoundException(
           "User " + userId + " is not a member of project " + projectId);
@@ -128,10 +148,17 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   @Transactional(readOnly = true)
   public Page<RichProjectMembers> getProjectMembers(Long projectId, Pageable pageable) {
+    Project project =
+        projectRepository
+            .findById(projectId)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("Project not found with id: " + projectId));
 
-    if (!projectRepository.existsById(projectId)) {
-      throw new ResourceNotFoundException("Project not found with id: " + projectId);
+    Long currentUserId = UserContextHolder.getUserId();
+    if (!project.getOwnerId().equals(currentUserId)) {
+      throw new ForbiddenException();
     }
+
     Pageable fixedPageable = PageRequest.of(pageable.getPageNumber(), 10, pageable.getSort());
     Page<ProjectMember> membersPage =
         projectMemberRepository.findByIdProjectId(projectId, fixedPageable);
