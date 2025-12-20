@@ -85,7 +85,7 @@ class ProjectServiceImplTest {
   @Test
   void createProject_ValidRequest_ReturnsProjectResponse() {
     // Arrange
-    CreateProjectRequest request = new CreateProjectRequest("New Project", "Description", 1L);
+    CreateProjectRequest request = new CreateProjectRequest("New Project", "Description");
 
     when(projectMapper.toEntity(any(CreateProjectRequest.class))).thenReturn(testProject);
     when(projectRepository.save(any(Project.class))).thenReturn(testProject);

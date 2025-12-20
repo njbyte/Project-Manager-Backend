@@ -58,7 +58,7 @@ public class ProjectControllerTest {
         new ProjectResponse(
             1L, "Test Project", "Description", 1L, LocalDateTime.now(), LocalDateTime.now());
 
-    createRequest = new CreateProjectRequest("Test Project", "Description", 1L);
+    createRequest = new CreateProjectRequest("Test Project", "Description");
     updateRequest = new UpdateProjectRequest("Updated Project", "Updated Description");
   }
 
@@ -84,7 +84,7 @@ public class ProjectControllerTest {
   @Test
   void createProject_InvalidRequest_ReturnsBadRequest() throws Exception {
     // Arrange
-    CreateProjectRequest invalidRequest = new CreateProjectRequest(null, "Description", 1L);
+    CreateProjectRequest invalidRequest = new CreateProjectRequest(null, "Description");
 
     // Act & Assert
     mockMvc

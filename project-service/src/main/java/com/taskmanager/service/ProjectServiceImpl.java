@@ -15,6 +15,7 @@ import com.taskmanager.model.ProjectMember;
 import com.taskmanager.model.ProjectMemberId;
 import com.taskmanager.repository.ProjectMemberRepository;
 import com.taskmanager.repository.ProjectRepository;
+import com.taskmanager.utils.context.UserContextHolder;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -36,8 +37,9 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   @Transactional
   public ProjectResponse createProject(CreateProjectRequest request) {
-    // TODO: we should get the owner from authenticated user context when auth is implemented
+    Long currentUserId = UserContextHolder.getUserId();
     Project project = projectMapper.toEntity(request);
+    project.setOwnerId(currentUserId);
     project = projectRepository.save(project);
     return projectMapper.toProjectResponseDto(project);
   }
