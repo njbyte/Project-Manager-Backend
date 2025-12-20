@@ -100,9 +100,19 @@ public class ProjectServiceImpl implements ProjectService {
     if (!project.getOwnerId().equals(currentUser)) {
       throw new ForbiddenException();
     }
+
+    if (project.getOwnerId().equals(userId)) {
+      throw new ConflictException("Owner is already part of project by default.");
+    }
+
     if (projectMemberRepository.existsByIdUserIdAndIdProjectId(userId, projectId)) {
       throw new ConflictException(
           "User " + userId + " is already a member of project " + projectId);
+    }
+
+    // make sure the user exists
+    if (!userGrpcClient.userExists(userId)) {
+      throw new ResourceNotFoundException("User not found with id " + userId);
     }
 
     project.addMember(userId);

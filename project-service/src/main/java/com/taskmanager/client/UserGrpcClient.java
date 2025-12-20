@@ -1,6 +1,8 @@
 package com.taskmanager.client;
 
 import com.taskmanager.grpc.GrpcUserDto;
+import com.taskmanager.grpc.UserExistsRequest;
+import com.taskmanager.grpc.UserExistsResponse;
 import com.taskmanager.grpc.UserIdsRequest;
 import com.taskmanager.grpc.UserListResponse;
 import com.taskmanager.grpc.UserServiceGrpcGrpc.UserServiceGrpcBlockingStub;
@@ -29,5 +31,17 @@ public class UserGrpcClient {
 
     return response.getUsersList().stream()
         .collect(Collectors.toMap(GrpcUserDto::getId, Function.identity()));
+  }
+
+  public Boolean userExists(Long userId) {
+    if (userId == null) {
+      return false;
+    }
+
+    UserExistsRequest req = UserExistsRequest.newBuilder().setUserId(userId).build();
+
+    UserExistsResponse res = userStub.userExists(req);
+
+    return res.getExists();
   }
 }
