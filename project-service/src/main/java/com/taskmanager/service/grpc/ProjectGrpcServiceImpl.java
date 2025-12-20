@@ -20,7 +20,6 @@ public class ProjectGrpcServiceImpl extends ProjectServiceGrpcImplBase {
   private final ProjectMemberRepository projectMemberRepository;
   private final ProjectRepository projectRepository ;
   @Override
-  @Transactional
   public void checkProjectMembership(
       ProjectMembershipRequest request,
       StreamObserver<ProjectMembershipResponse> responseObserver) {

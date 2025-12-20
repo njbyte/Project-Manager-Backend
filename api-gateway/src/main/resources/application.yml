@@ -1,60 +1,15 @@
 spring:
   application:
     name: api-gateway
-  cloud:
-    gateway:
-      mvc:
-        routes:
-          # Business Logic Routes
-          - id: user-service
-            uri: lb://user-service
-            predicates:
-              - Path=/api/v1/users/**
-          - id: project-service
-            uri: lb://project-service
-            predicates:
-              - Path=/api/v1/projects/**
-          - id: task-service
-            uri: lb://task-service
-            predicates:
-              - Path=/api/v1/tasks/**
-          - id: auth-route
-            uri: lb://user-service
-            predicates:
-              - Path=/api/v1/auth/**
-
-          # Swagger UI Routes
-          - id: user-service-docs
-            uri: lb://user-service
-            predicates:
-              - Path=/v3/api-docs/user-service
-            filters:
-              - RewritePath=/v3/api-docs/user-service, /v3/api-docs
-
-          - id: project-service-docs
-            uri: lb://project-service
-            predicates:
-              - Path=/v3/api-docs/project-service
-            filters:
-              - RewritePath=/v3/api-docs/project-service, /v3/api-docs
-
-          - id: task-service-docs
-            uri: lb://task-service
-            predicates:
-              - Path=/v3/api-docs/task-service
-            filters:
-              - RewritePath=/v3/api-docs/task-service, /v3/api-docs
-jwt:
-  secret: vQtwi03LkJVn8koqVNHyAQQ/OanLOGSn0/LYCAUUwi3EcgpWB5Br3DOa9UA4YCNmvvVKkt57MXiiWpJ/j6O3DQ== # temporary secret for development/ use .env var in production
 server:
   port: 8080
-eureka:
-  client:
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
-    register-with-eureka: true
-    fetch-registry: true
-# SWAGGER UI CONFIGURATION
+
+jwt:
+  #  override this with an ENV variable in production
+  secret: vQtwi03LkJVn8koqVNHyAQQ/OanLOGSn0/LYCAUUwi3EcgpWB5Br3DOa9UA4YCNmvvVKkt57MXiiWpJ/j6O3DQ==
+
+# SWAGGER UI CONFIGURATION (Shared)
+# This just tells the UI where to look. The actual routing happens in the profiles below.
 springdoc:
   api-docs:
     enabled: true

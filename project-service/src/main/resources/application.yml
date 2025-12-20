@@ -1,14 +1,7 @@
 spring:
   application:
-    name: "project-service"
-  datasource:
-    url: jdbc:postgresql://localhost:5436/project_db
-    username: project_admin
-    password: password
-    driver-class-name: org.postgresql.Driver
+    name: project-service
   jpa:
-    hibernate:
-      ddl-auto: none
     show-sql: true
     properties:
       hibernate:

@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/user_db
+    username: postgres
+    password: password
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+server:
+  port: 0 # allow multiple local instances
+
+eureka:
+  client:
+    enabled: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    # Random Instance ID when using random ports locally
+    instance-id: ${spring.application.name}:${random.uuid}
+    prefer-ip-address: true
+    metadata-map:
+      # Tell Eureka which port gRPC is listening on (9090)
+      gRPC_port: 9090

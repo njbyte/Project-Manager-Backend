@@ -21,10 +21,11 @@ bin/
 !**/src/test/**/bin/
 
 .idea/
-notification-service/.env
-**/.env
+.env
 
 
 project-service/src/main/resources/db
 user-service/src/main/resources/db
 task-service/src/main/resources/db
+#k8s
+k8s/secrets.yml

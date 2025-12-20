@@ -1,14 +1,7 @@
 spring:
   application:
-    name: "task-service"
-  datasource:
-    url: jdbc:postgresql://localhost:5437/task_db
-    username: task_admin
-    password: password
-    driver-class-name: org.postgresql.Driver
+    name: task-service
   jpa:
-    hibernate:
-      ddl-auto: none
     show-sql: true
     properties:
       hibernate:
