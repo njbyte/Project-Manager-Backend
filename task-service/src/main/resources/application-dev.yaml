@@ -1,7 +1,7 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/task_db
-    username: postgres
+    url: jdbc:postgresql://localhost:5433/task_db
+    username: postgres_admin
     password: password
     driver-class-name: org.postgresql.Driver
   jpa:
