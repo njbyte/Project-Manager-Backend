@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.taskmanager.grpc.ProjectMembershipRequest;
 import com.taskmanager.grpc.ProjectMembershipResponse;
 import com.taskmanager.repository.ProjectMemberRepository;
+import com.taskmanager.repository.ProjectRepository;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 public class ProjectGrpcServiceImplTest {
   @Mock private ProjectMemberRepository projectMemberRepository;
+  @Mock private ProjectRepository projectRepository;
 
   @Mock private StreamObserver<ProjectMembershipResponse> responseObserver;
 
@@ -26,7 +28,7 @@ public class ProjectGrpcServiceImplTest {
 
   @BeforeEach
   void setup() {
-    grpcService = new ProjectGrpcServiceImpl(projectMemberRepository);
+    grpcService = new ProjectGrpcServiceImpl(projectMemberRepository, projectRepository);
   }
 
   @Test

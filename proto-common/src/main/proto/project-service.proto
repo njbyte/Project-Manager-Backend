@@ -7,6 +7,7 @@ option java_package = "com.taskmanager.grpc";
 
 service ProjectServiceGrpc {
   rpc CheckProjectMembership (ProjectMembershipRequest) returns (ProjectMembershipResponse);
+  rpc GetProjectInfos (ProjectIdRequest) returns (ProjectInfosResponse);
 }
 
 message ProjectMembershipRequest {
@@ -16,4 +17,17 @@ message ProjectMembershipRequest {
 
 message ProjectMembershipResponse {
   bool is_member = 1;
+}
+
+message ProjectIdRequest {
+  int64 project_id = 1;
+}
+
+message ProjectInfosResponse {
+  int64 id          = 1;
+  string name       = 2;
+  string description = 3;
+  int64 owner_id    = 4;
+  string created_at = 5; // ISO string,"2025-12-12T23:00:00"
+  string updated_at = 6;
 }

@@ -3,6 +3,10 @@ plugins {
     id 'io.spring.dependency-management' version '1.1.7' apply false
 }
 
+ext {
+    defaultProfile = 'dev'
+}
+
 allprojects {
     repositories {
         mavenCentral()
@@ -12,6 +16,7 @@ allprojects {
 subprojects {
     apply plugin: 'java'  
     apply plugin: 'io.spring.dependency-management'
+    apply plugin: 'jacoco'
     
     java {
         toolchain {
@@ -29,12 +34,31 @@ subprojects {
       set('grpcVersion', '1.77.0')
       set('protobufVersion', '3.25.8')
     }
+    test {
+        useJUnitPlatform()
+        finalizedBy jacocoTestReport
+    }
 
+    jacoco {
+        toolVersion = "0.8.12"
+    }
+
+    jacocoTestReport {
+        reports {
+            xml.required = true
+            html.required = true
+        }
+    }
     dependencies {
         compileOnly 'org.projectlombok:lombok'
         annotationProcessor 'org.projectlombok:lombok'
         implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.5'
+        
+        // Dotenv support - loads .env file from project root for all microservices
+        implementation 'me.paulschwarz:spring-dotenv:4.0.0'
+        
         testImplementation 'org.springframework.boot:spring-boot-starter-test'
+        testImplementation 'com.h2database:h2'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
 
@@ -56,8 +80,7 @@ subprojects {
             args = ["--spring.profiles.active=${profile}"]
         }
         tasks.withType(Test).configureEach {
-            def profile = project.findProperty('profile') ?: rootProject.ext.defaultProfile
-            systemProperty 'spring.profiles.active', profile
+            systemProperty 'spring.profiles.active', 'test'
         }
     } 
 }

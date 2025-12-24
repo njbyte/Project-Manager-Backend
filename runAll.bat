@@ -103,7 +103,7 @@ if %ELAPSED% GEQ %MAX_WAIT% (
 
 REM Check health status of all containers
 set ALL_HEALTHY=1
-for %%c in (postgres-user-service postgres-project-service postgres-task-service) do (
+for %%c in (postgres) do (
     docker inspect --format="{{.State.Health.Status}}" %%c >nul 2>&1
     if errorlevel 1 (
         echo [%ELAPSED%s] Container %%c not found or not running
@@ -164,6 +164,10 @@ start "Task Service" cmd /k "cd /d %ROOT_DIR% && gradlew :task-service:bootRun"
 
 timeout /t 2 >nul
 
+echo [5/5] Starting Notification Service ...
+start "Notification Service" cmd /k "cd /d %ROOT_DIR% && gradlew :notification-service:bootRun"
+timeout /t 2 >nul
+
 echo [5/5] Starting API Gateway...
 start "API Gateway" cmd /k "cd /d %ROOT_DIR% && gradlew :api-gateway:bootRun"
 
@@ -172,16 +176,16 @@ echo ============================================
 echo ✔ All services started successfully!
 echo ============================================
 echo.
-echo Database Containers (Docker):
-echo   - postgres-user-service    (localhost:5435)
-echo   - postgres-project-service (localhost:5436)
-echo   - postgres-task-service    (localhost:5437)
+echo Database Container (Docker):
+echo   - postgres (localhost:5433)
+echo     Databases: user_db, project_db, task_db, notification_db
 echo.
 echo Microservices (Gradle):
 echo   - Service Discovery
 echo   - User Service
 echo   - Project Service
 echo   - Task Service
+echo   - Notification Service
 echo   - API Gateway
 echo.
 echo Useful commands:
@@ -191,5 +195,3 @@ echo   - Restart DBs:  docker-compose -f "%DOCKER_COMPOSE_FILE%" restart
 echo.
 echo Press any key to exit this window...
 pause >nul
-
-give each cmd a name
