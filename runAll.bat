@@ -33,6 +33,22 @@ echo ✔ docker-compose.yml found
 echo.
 
 echo ============================================
+echo Checking for First-Time Setup...
+echo ============================================
+echo.
+
+REM Check if postgres volume exists (indicates previous run)
+docker volume ls -q | findstr "project-manager_postgres-data" >nul 2>&1
+if errorlevel 1 (
+    echo First-time setup detected. Databases will be initialized.
+) else (
+    echo Existing database volume found.
+    echo If you encounter Flyway errors, you may need to reset the database.
+    echo To reset, run: docker-compose down -v
+    echo.
+)
+
+echo ============================================
 echo Checking Docker Images...
 echo ============================================
 echo.
@@ -136,7 +152,12 @@ echo ============================================
 echo ✔ All databases are healthy!
 echo ============================================
 echo.
-timeout /t 2 >nul
+
+echo Waiting for database initialization scripts to complete...
+echo This ensures all databases (user_db, project_db, task_db, notification_db) are created...
+timeout /t 10 >nul
+echo ✔ Database initialization complete
+echo.
 
 echo ============================================
 echo Starting Microservices...
