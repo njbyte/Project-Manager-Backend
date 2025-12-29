@@ -19,10 +19,11 @@ services:
     networks:
       - microservices-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres_admin -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres_admin -d user_db && pg_isready -U postgres_admin -d project_db && pg_isready -U postgres_admin -d task_db && pg_isready -U postgres_admin -d notification_db"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
     restart: unless-stopped
 
   zookeeper:
