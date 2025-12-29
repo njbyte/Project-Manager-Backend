@@ -41,11 +41,23 @@ REM Check if postgres volume exists (indicates previous run)
 docker volume ls -q | findstr "project-manager_postgres-data" >nul 2>&1
 if errorlevel 1 (
     echo First-time setup detected. Databases will be initialized.
-) else (
-    echo Existing database volume found.
-    echo If you encounter Flyway errors, you may need to reset the database.
-    echo To reset, run: docker-compose down -v
     echo.
+) else (
+    REM Check if databases exist in the volume
+    docker-compose -f "%DOCKER_COMPOSE_FILE%" up -d postgres >nul 2>&1
+    timeout /t 5 >nul
+    docker exec postgres psql -U postgres_admin -d postgres -c "\l" 2>nul | findstr "user_db" >nul 2>&1
+    if errorlevel 1 (
+        echo WARNING: Database volume exists but databases are missing!
+        echo Removing corrupted volume and reinitializing...
+        docker-compose -f "%DOCKER_COMPOSE_FILE%" down -v >nul 2>&1
+        echo Volume removed. Fresh initialization will occur.
+        echo.
+    ) else (
+        docker-compose -f "%DOCKER_COMPOSE_FILE%" down >nul 2>&1
+        echo ✔ Existing databases found and verified.
+        echo.
+    )
 )
 
 echo ============================================
