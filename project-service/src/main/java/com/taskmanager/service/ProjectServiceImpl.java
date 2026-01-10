@@ -86,9 +86,6 @@ public class ProjectServiceImpl implements ProjectService {
     if (!project.getOwnerId().equals(currentUserId)) {
       throw new ForbiddenException();
     }
-    Project project = projectRepository
-        .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
     
     // Collect all member IDs before deletion
     List<Long> memberUserIds = project.getMembers().stream()
