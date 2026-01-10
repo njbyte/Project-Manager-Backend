@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -14,9 +15,13 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.taskmanager.dtos.UpdatePasswordDto;
+import com.taskmanager.dtos.UpdateUserInfoDto;
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
+import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.ForbiddenException;
+import com.taskmanager.exceptions.InvalidCredentialsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
@@ -37,11 +42,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 public class UserServiceImpUnitTest {
   @Mock private UserRepository userRepository;
   @Mock private UserMapper userMapper;
+  @Mock private PasswordEncoder passwordEncoder;
   @InjectMocks private UserServiceImp userService;
 
   private User user;
@@ -249,5 +256,312 @@ public class UserServiceImpUnitTest {
         });
     verify(userRepository, never()).findById(anyLong());
     verify(userRepository, never()).delete(any(User.class));
+  }
+
+  // ========== Update User Info Tests ==========
+
+  @Test
+  void updateUserInfo_ShouldUpdateAllFields_WhenAllFieldsProvided() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .firstName("Updated")
+        .lastName("Name")
+        .email("updated@test.com")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .firstName("Old")
+        .lastName("User")
+        .email("old@test.com")
+        .build();
+    
+    UserResponseDto expectedResponse = UserResponseDto.builder()
+        .id(userId)
+        .firstName("Updated")
+        .lastName("Name")
+        .email("updated@test.com")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(userRepository.existsByEmail("updated@test.com")).thenReturn(false);
+    when(userRepository.save(any(User.class))).thenReturn(existingUser);
+    when(userMapper.toResponseDto(any(User.class))).thenReturn(expectedResponse);
+    
+    // Act
+    UserResponseDto result = userService.updateUserInfo(userId, updateDto);
+    
+    // Assert
+    assertNotNull(result);
+    assertEquals("Updated", result.getFirstName());
+    assertEquals("Name", result.getLastName());
+    assertEquals("updated@test.com", result.getEmail());
+    verify(userRepository).save(any(User.class));
+  }
+
+  @Test
+  void updateUserInfo_ShouldUpdateOnlyFirstName_WhenOnlyFirstNameProvided() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .firstName("NewFirstName")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .firstName("Old")
+        .lastName("User")
+        .email("old@test.com")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(userRepository.save(any(User.class))).thenReturn(existingUser);
+    when(userMapper.toResponseDto(any(User.class))).thenReturn(
+        UserResponseDto.builder()
+            .id(userId)
+            .firstName("NewFirstName")
+            .lastName("User")
+            .email("old@test.com")
+            .build()
+    );
+    
+    // Act
+    UserResponseDto result = userService.updateUserInfo(userId, updateDto);
+    
+    // Assert
+    assertEquals("NewFirstName", result.getFirstName());
+    assertEquals("User", result.getLastName());
+  }
+
+  @Test
+  void updateUserInfo_ShouldThrowForbiddenException_WhenUpdatingAnotherUser() {
+    // Arrange
+    Long currentUserId = 1L;
+    Long targetUserId = 2L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(currentUserId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .firstName("Hacker")
+        .build();
+    
+    // Act & Assert
+    assertThrows(ForbiddenException.class, () -> userService.updateUserInfo(targetUserId, updateDto));
+    verify(userRepository, never()).findById(anyLong());
+    verify(userRepository, never()).save(any(User.class));
+  }
+
+  @Test
+  void updateUserInfo_ShouldThrowUserNotFoundException_WhenUserDoesNotExist() {
+    // Arrange
+    Long userId = 999L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .firstName("Test")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.empty());
+    
+    // Act & Assert
+    assertThrows(UserNotFoundException.class, () -> userService.updateUserInfo(userId, updateDto));
+  }
+
+  @Test
+  void updateUserInfo_ShouldThrowEmailAlreadyExistsException_WhenEmailTaken() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .email("taken@test.com")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .email("original@test.com")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(userRepository.existsByEmail("taken@test.com")).thenReturn(true);
+    
+    // Act & Assert
+    assertThrows(EmailAlreadyExistsException.class, () -> userService.updateUserInfo(userId, updateDto));
+    verify(userRepository, never()).save(any(User.class));
+  }
+
+  @Test
+  void updateUserInfo_ShouldNotCheckEmailExists_WhenEmailIsSame() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .email("same@test.com")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .email("same@test.com")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(userRepository.save(any(User.class))).thenReturn(existingUser);
+    when(userMapper.toResponseDto(any(User.class))).thenReturn(
+        UserResponseDto.builder().id(userId).email("same@test.com").build()
+    );
+    
+    // Act
+    UserResponseDto result = userService.updateUserInfo(userId, updateDto);
+    
+    // Assert
+    verify(userRepository, never()).existsByEmail(anyString());
+    verify(userRepository).save(any(User.class));
+  }
+
+  @Test
+  void updateUserInfo_ShouldNormalizeEmail_ToLowerCase() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .email("  UPPER@TEST.COM  ")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .email("old@test.com")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(userRepository.existsByEmail("upper@test.com")).thenReturn(false);
+    when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(userMapper.toResponseDto(any(User.class))).thenReturn(
+        UserResponseDto.builder().id(userId).email("upper@test.com").build()
+    );
+    
+    // Act
+    userService.updateUserInfo(userId, updateDto);
+    
+    // Assert
+    verify(userRepository).existsByEmail("upper@test.com");
+  }
+
+  @Test
+  void updateUserInfo_ShouldThrowIllegalArgumentException_WhenIdIsNull() {
+    // Arrange
+    UpdateUserInfoDto updateDto = UpdateUserInfoDto.builder()
+        .firstName("Test")
+        .build();
+    
+    // Act & Assert
+    assertThrows(IllegalArgumentException.class, () -> userService.updateUserInfo(null, updateDto));
+  }
+
+  // ========== Update Password Tests ==========
+
+  @Test
+  void updatePassword_ShouldUpdatePassword_WhenCurrentPasswordIsCorrect() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdatePasswordDto updateDto = UpdatePasswordDto.builder()
+        .currentPassword("oldPassword")
+        .newPassword("newPassword123")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .passwordHash("encodedOldPassword")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(passwordEncoder.matches("oldPassword", "encodedOldPassword")).thenReturn(true);
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encodedNewPassword");
+    when(userRepository.save(any(User.class))).thenReturn(existingUser);
+    
+    // Act
+    assertDoesNotThrow(() -> userService.updatePassword(userId, updateDto));
+    
+    // Assert
+    verify(passwordEncoder).matches("oldPassword", "encodedOldPassword");
+    verify(passwordEncoder).encode("newPassword123");
+    verify(userRepository).save(any(User.class));
+  }
+
+  @Test
+  void updatePassword_ShouldThrowForbiddenException_WhenUpdatingAnotherUsersPassword() {
+    // Arrange
+    Long currentUserId = 1L;
+    Long targetUserId = 2L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(currentUserId);
+    
+    UpdatePasswordDto updateDto = UpdatePasswordDto.builder()
+        .currentPassword("password")
+        .newPassword("newPassword")
+        .build();
+    
+    // Act & Assert
+    assertThrows(ForbiddenException.class, () -> userService.updatePassword(targetUserId, updateDto));
+    verify(userRepository, never()).findById(anyLong());
+  }
+
+  @Test
+  void updatePassword_ShouldThrowInvalidCredentialsException_WhenCurrentPasswordWrong() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdatePasswordDto updateDto = UpdatePasswordDto.builder()
+        .currentPassword("wrongPassword")
+        .newPassword("newPassword")
+        .build();
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .passwordHash("encodedCorrectPassword")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(passwordEncoder.matches("wrongPassword", "encodedCorrectPassword")).thenReturn(false);
+    
+    // Act & Assert
+    assertThrows(InvalidCredentialsException.class, () -> userService.updatePassword(userId, updateDto));
+    verify(userRepository, never()).save(any(User.class));
+  }
+
+  @Test
+  void updatePassword_ShouldThrowUserNotFoundException_WhenUserDoesNotExist() {
+    // Arrange
+    Long userId = 999L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    UpdatePasswordDto updateDto = UpdatePasswordDto.builder()
+        .currentPassword("password")
+        .newPassword("newPassword")
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.empty());
+    
+    // Act & Assert
+    assertThrows(UserNotFoundException.class, () -> userService.updatePassword(userId, updateDto));
+  }
+
+  @Test
+  void updatePassword_ShouldThrowIllegalArgumentException_WhenIdIsNull() {
+    // Arrange
+    UpdatePasswordDto updateDto = UpdatePasswordDto.builder()
+        .currentPassword("password")
+        .newPassword("newPassword")
+        .build();
+    
+    // Act & Assert
+    assertThrows(IllegalArgumentException.class, () -> userService.updatePassword(null, updateDto));
   }
 }

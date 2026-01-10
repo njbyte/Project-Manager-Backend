@@ -1,7 +1,11 @@
 package com.taskmanager.service;
 
+import com.taskmanager.dtos.UpdatePasswordDto;
+import com.taskmanager.dtos.UpdateUserInfoDto;
 import com.taskmanager.dtos.UserResponseDto;
+import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.ForbiddenException;
+import com.taskmanager.exceptions.InvalidCredentialsException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
@@ -11,13 +15,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @RequiredArgsConstructor
 @Service
 public class UserServiceImp implements UserService {
   private final UserRepository userRepository;
   private final UserMapper userMapper;
+  private final PasswordEncoder passwordEncoder;
 
   @Override
   public Page<UserResponseDto> getAllUsers(Pageable pageable) {
@@ -49,5 +56,71 @@ public class UserServiceImp implements UserService {
     
     User user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
     userRepository.delete(user);
+  }
+
+  @Override
+  @Transactional
+  public UserResponseDto updateUserInfo(Long id, UpdateUserInfoDto updateUserInfoDto) {
+    if (id == null) {
+      throw new IllegalArgumentException("User ID cannot be null");
+    }
+    
+    // Check if the current user is trying to update their own account
+    Long currentUserId = UserContextHolder.getUserId();
+    if (currentUserId == null || !currentUserId.equals(id)) {
+      throw new ForbiddenException("You can only update your own account");
+    }
+    
+    User user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+    
+    // Update first name if provided
+    if (updateUserInfoDto.getFirstName() != null && !updateUserInfoDto.getFirstName().isBlank()) {
+      user.setFirstName(updateUserInfoDto.getFirstName().trim());
+    }
+    
+    // Update last name if provided
+    if (updateUserInfoDto.getLastName() != null && !updateUserInfoDto.getLastName().isBlank()) {
+      user.setLastName(updateUserInfoDto.getLastName().trim());
+    }
+    
+    // Update email if provided
+    if (updateUserInfoDto.getEmail() != null && !updateUserInfoDto.getEmail().isBlank()) {
+      String normalizedEmail = updateUserInfoDto.getEmail().toLowerCase().trim();
+      
+      // Check if email is different from current and already exists
+      if (!normalizedEmail.equals(user.getEmail()) && userRepository.existsByEmail(normalizedEmail)) {
+        throw new EmailAlreadyExistsException(normalizedEmail);
+      }
+      
+      user.setEmail(normalizedEmail);
+    }
+    
+    User savedUser = userRepository.save(user);
+    return userMapper.toResponseDto(savedUser);
+  }
+
+  @Override
+  @Transactional
+  public void updatePassword(Long id, UpdatePasswordDto updatePasswordDto) {
+    if (id == null) {
+      throw new IllegalArgumentException("User ID cannot be null");
+    }
+    
+    // Check if the current user is trying to update their own password
+    Long currentUserId = UserContextHolder.getUserId();
+    if (currentUserId == null || !currentUserId.equals(id)) {
+      throw new ForbiddenException("You can only update your own password");
+    }
+    
+    User user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+    
+    // Verify current password
+    if (!passwordEncoder.matches(updatePasswordDto.getCurrentPassword(), user.getPasswordHash())) {
+      throw new InvalidCredentialsException("Current password is incorrect");
+    }
+    
+    // Update to new password
+    user.setPasswordHash(passwordEncoder.encode(updatePasswordDto.getNewPassword()));
+    userRepository.save(user);
   }
 }
