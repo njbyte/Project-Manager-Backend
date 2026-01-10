@@ -38,11 +38,17 @@ public class ProjectServiceImpl implements ProjectService {
   private NotificationEventPublisher notificationEventPublisher;
 
   @Override
+  @Transactional
   public ProjectResponse createProject(CreateProjectRequest request) {
     Long currentUserId = UserContextHolder.getUserId();
     Project project = projectMapper.toEntity(request);
     project.setOwnerId(currentUserId);
     project = projectRepository.save(project);
+    
+    // Automatically add the owner as a member of the project
+    ProjectMember ownerMember = new ProjectMember(currentUserId, project);
+    projectMemberRepository.save(ownerMember);
+    
     return projectMapper.toProjectResponseDto(project);
   }
 

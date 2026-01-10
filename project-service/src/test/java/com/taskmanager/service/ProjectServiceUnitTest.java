@@ -103,6 +103,7 @@ class ProjectServiceImplTest {
 
     when(projectMapper.toEntity(any(CreateProjectRequest.class))).thenReturn(testProject);
     when(projectRepository.save(any(Project.class))).thenReturn(testProject);
+    when(projectMemberRepository.save(any(ProjectMember.class))).thenReturn(testMember);
     when(projectMapper.toProjectResponseDto(any(Project.class))).thenReturn(testProjectResponse);
 
     ProjectResponse response = projectService.createProject(request);
@@ -111,6 +112,7 @@ class ProjectServiceImplTest {
     assertEquals(testProject.getId(), response.getId());
     assertEquals(OWNER_ID, response.getOwnerId()); // Verify owner is set from context
     verify(projectRepository).save(any(Project.class));
+    verify(projectMemberRepository).save(any(ProjectMember.class)); // Verify owner is added as member
   }
 
   // --- Get Project Tests ---
