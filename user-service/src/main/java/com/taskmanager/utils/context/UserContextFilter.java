@@ -30,6 +30,9 @@ public class UserContextFilter extends OncePerRequestFilter {
       String userIdHeader = request.getHeader(USER_ID_HEADER);
       String userEmail = request.getHeader(USER_EMAIL_HEADER);
 
+      log.info("UserContextFilter - URI: {}, X-User-Id: {}, X-User-Email: {}", 
+          request.getRequestURI(), userIdHeader, userEmail);
+
       if (userIdHeader != null && userEmail != null) {
         try {
           Long userId = Long.parseLong(userIdHeader);

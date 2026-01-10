@@ -12,19 +12,23 @@ import com.taskmanager.model.User;
 import com.taskmanager.repository.UserRepository;
 import com.taskmanager.utils.context.UserContextHolder;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @RequiredArgsConstructor
 @Service
+@Slf4j
 public class UserServiceImp implements UserService {
   private final UserRepository userRepository;
   private final UserMapper userMapper;
   private final PasswordEncoder passwordEncoder;
+  private final FileStorageService fileStorageService;
 
   @Override
   public Page<UserResponseDto> getAllUsers(Pageable pageable) {
@@ -122,5 +126,62 @@ public class UserServiceImp implements UserService {
     // Update to new password
     user.setPasswordHash(passwordEncoder.encode(updatePasswordDto.getNewPassword()));
     userRepository.save(user);
+  }
+
+  @Override
+  @Transactional
+  public UserResponseDto uploadProfilePicture(MultipartFile file) {
+    Long currentUserId = UserContextHolder.getUserId();
+    if (currentUserId == null) {
+      throw new ForbiddenException("User must be authenticated to upload profile picture");
+    }
+
+    User user = userRepository.findById(currentUserId)
+        .orElseThrow(() -> new UserNotFoundException(currentUserId));
+
+    // Delete old profile picture if exists
+    if (user.getProfilePictureUrl() != null && !user.getProfilePictureUrl().isBlank()) {
+      boolean deleted = fileStorageService.deleteFile(user.getProfilePictureUrl());
+      if (deleted) {
+        log.info("Deleted old profile picture for user: {}", currentUserId);
+      }
+    }
+
+    // Store the new file
+    String fileKey = fileStorageService.storeFile(file, currentUserId);
+    user.setProfilePictureUrl(fileKey);
+
+    User savedUser = userRepository.save(user);
+    log.info("Updated profile picture for user: {} with key: {}", currentUserId, fileKey);
+
+    return userMapper.toResponseDto(savedUser);
+  }
+
+  @Override
+  @Transactional
+  public void deleteProfilePicture() {
+    Long currentUserId = UserContextHolder.getUserId();
+    if (currentUserId == null) {
+      throw new ForbiddenException("User must be authenticated to delete profile picture");
+    }
+
+    User user = userRepository.findById(currentUserId)
+        .orElseThrow(() -> new UserNotFoundException(currentUserId));
+
+    if (user.getProfilePictureUrl() == null || user.getProfilePictureUrl().isBlank()) {
+      log.info("No profile picture to delete for user: {}", currentUserId);
+      return;
+    }
+
+    // Delete the file from storage
+    boolean deleted = fileStorageService.deleteFile(user.getProfilePictureUrl());
+    if (deleted) {
+      log.info("Deleted profile picture file for user: {}", currentUserId);
+    }
+
+    // Set profile picture URL to null
+    user.setProfilePictureUrl(null);
+    userRepository.save(user);
+    log.info("Removed profile picture URL for user: {}", currentUserId);
   }
 }
