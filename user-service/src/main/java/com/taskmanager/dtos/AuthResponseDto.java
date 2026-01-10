@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class AuthResponseDto {
   private String token;
+  private Long userId;
 
   @Builder.Default private String type = "Bearer";
 }

@@ -350,4 +350,44 @@ class ProjectServiceImplTest {
         ResourceNotFoundException.class,
         () -> projectService.getProjectMembers(999L, PageRequest.of(0, 10)));
   }
+
+  // --- Get Projects By Owner Tests ---
+
+  @Test
+  void getProjectsByOwner_ValidOwnerId_ReturnsPage() {
+    // Arrange
+    Long ownerId = OWNER_ID;
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<Project> projectPage = new PageImpl<>(List.of(testProject), pageable, 1);
+
+    when(projectRepository.findByOwnerId(ownerId, pageable)).thenReturn(projectPage);
+    when(projectMapper.toProjectResponseDto(testProject)).thenReturn(testProjectResponse);
+
+    // Act
+    Page<ProjectResponse> result = projectService.getProjectsByOwner(ownerId, pageable);
+
+    // Assert
+    assertEquals(1, result.getTotalElements());
+    assertEquals(testProjectResponse.getId(), result.getContent().get(0).getId());
+    verify(projectRepository, times(1)).findByOwnerId(ownerId, pageable);
+    verify(projectMapper, times(1)).toProjectResponseDto(testProject);
+  }
+
+  @Test
+  void getProjectsByOwner_NoProjects_ReturnsEmptyPage() {
+    // Arrange
+    Long ownerId = OTHER_USER_ID;
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<Project> emptyPage = new PageImpl<>(List.of(), pageable, 0);
+
+    when(projectRepository.findByOwnerId(ownerId, pageable)).thenReturn(emptyPage);
+
+    // Act
+    Page<ProjectResponse> result = projectService.getProjectsByOwner(ownerId, pageable);
+
+    // Assert
+    assertEquals(0, result.getTotalElements());
+    assertTrue(result.getContent().isEmpty());
+    verify(projectRepository, times(1)).findByOwnerId(ownerId, pageable);
+  }
 }

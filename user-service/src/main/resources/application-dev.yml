@@ -21,7 +21,8 @@ eureka:
   instance:
     # Random Instance ID when using random ports locally
     instance-id: ${spring.application.name}:${random.uuid}
-    prefer-ip-address: true
+    prefer-ip-address: false
+    hostname: localhost
     metadata-map:
       # Tell Eureka which port gRPC is listening on (9090)
       gRPC_port: 9090

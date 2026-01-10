@@ -31,7 +31,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       try {
         Claims claims = jwtUtil.extractClaims(token);
         String email = claims.getSubject();
-        Long userId = claims.get("userId", Long.class);
+        // JJWT stores numbers as Integer by default, so we need to handle both cases
+        Number userIdNum = claims.get("userId", Number.class);
+        Long userId = userIdNum != null ? userIdNum.longValue() : null;
 
         if (email != null
             && userId != null

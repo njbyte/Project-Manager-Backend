@@ -53,6 +53,6 @@ public class AuthServiceImpl implements AuthService {
     }
 
     String token = jwtUtil.generateToken(user.getId(), user.getEmail());
-    return AuthResponseDto.builder().token(token).build();
+    return AuthResponseDto.builder().token(token).userId(user.getId()).build();
   }
 }

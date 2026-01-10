@@ -238,4 +238,10 @@ public class ProjectServiceImpl implements ProjectService {
               .build();
         });
   }
+
+  @Override
+  public Page<ProjectResponse> getProjectsByOwner(Long ownerId, Pageable pageable) {
+    Page<Project> projects = projectRepository.findByOwnerId(ownerId, pageable);
+    return projects.map(projectMapper::toProjectResponseDto);
+  }
 }
