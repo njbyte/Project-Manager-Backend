@@ -280,4 +280,41 @@ public class ProjectControllerTest {
 
     verify(projectService, times(1)).getProjectMembers(eq(999L), any());
   }
+
+  // --- Get Projects By Owner Tests ---
+
+  @Test
+  void getProjectsByOwner_ValidRequest_ReturnsOk() throws Exception {
+    // Arrange
+    Page<ProjectResponse> projectsPage =
+        new PageImpl<>(List.of(projectResponse), PageRequest.of(0, 10), 1);
+    when(projectService.getProjectsByOwner(eq(1L), any())).thenReturn(projectsPage);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/projects/owner/1").param("page", "0").param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(1))
+        .andExpect(jsonPath("$.content[0].name").value("Test Project"))
+        .andExpect(jsonPath("$.content[0].ownerId").value(1))
+        .andExpect(jsonPath("$.totalElements").value(1));
+
+    verify(projectService, times(1)).getProjectsByOwner(eq(1L), any());
+  }
+
+  @Test
+  void getProjectsByOwner_NoProjects_ReturnsEmptyPage() throws Exception {
+    // Arrange
+    Page<ProjectResponse> emptyPage = new PageImpl<>(List.of(), PageRequest.of(0, 10), 0);
+    when(projectService.getProjectsByOwner(eq(99L), any())).thenReturn(emptyPage);
+
+    // Act & Assert
+    mockMvc
+        .perform(get("/api/v1/projects/owner/99").param("page", "0").param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(0));
+
+    verify(projectService, times(1)).getProjectsByOwner(eq(99L), any());
+  }
 }

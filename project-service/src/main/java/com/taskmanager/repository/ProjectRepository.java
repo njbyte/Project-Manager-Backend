@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ProjectRepository extends JpaRepository<Project, Long> {
-  Page<Project> findByOwnerId(Integer ownerId, Pageable pageable);
+  Page<Project> findByOwnerId(Long ownerId, Pageable pageable);
 
-  boolean existsByIdAndOwnerId(Integer id, Integer ownerId);
+  boolean existsByIdAndOwnerId(Long id, Long ownerId);
 }

@@ -38,11 +38,17 @@ public class ProjectServiceImpl implements ProjectService {
   private NotificationEventPublisher notificationEventPublisher;
 
   @Override
+  @Transactional
   public ProjectResponse createProject(CreateProjectRequest request) {
     Long currentUserId = UserContextHolder.getUserId();
     Project project = projectMapper.toEntity(request);
     project.setOwnerId(currentUserId);
     project = projectRepository.save(project);
+    
+    // Automatically add the owner as a member of the project
+    ProjectMember ownerMember = new ProjectMember(currentUserId, project);
+    projectMemberRepository.save(ownerMember);
+    
     return projectMapper.toProjectResponseDto(project);
   }
 
@@ -237,5 +243,11 @@ public class ProjectServiceImpl implements ProjectService {
               .addedAt(member.getAddedAt())
               .build();
         });
+  }
+
+  @Override
+  public Page<ProjectResponse> getProjectsByOwner(Long ownerId, Pageable pageable) {
+    Page<Project> projects = projectRepository.findByOwnerId(ownerId, pageable);
+    return projects.map(projectMapper::toProjectResponseDto);
   }
 }

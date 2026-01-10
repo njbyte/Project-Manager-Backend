@@ -75,4 +75,11 @@ public class ProjectController {
     Page<RichProjectMembers> members = projectService.getProjectMembers(id, pageable);
     return ResponseEntity.ok(members);
   }
+
+  @GetMapping("/owner/{userId}")
+  public ResponseEntity<Page<ProjectResponse>> getProjectsByOwner(
+      @PathVariable Long userId, @PageableDefault(size = 10, page = 0) Pageable pageable) {
+    Page<ProjectResponse> projects = projectService.getProjectsByOwner(userId, pageable);
+    return ResponseEntity.ok(projects);
+  }
 }

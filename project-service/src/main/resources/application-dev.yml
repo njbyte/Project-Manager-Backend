@@ -21,7 +21,8 @@ eureka:
     fetch-registry: true
   instance:
     instance-id: ${spring.application.name}:${random.uuid}
-    prefer-ip-address: true
+    prefer-ip-address: false
+    hostname: localhost
     metadata-map:
       gRPC_port: 9091 # Unique port for Localhost
 
