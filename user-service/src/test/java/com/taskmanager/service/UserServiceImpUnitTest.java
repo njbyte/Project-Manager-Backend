@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -15,18 +16,22 @@ import static org.mockito.Mockito.when;
 
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
+import com.taskmanager.exceptions.ForbiddenException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.model.User;
 import com.taskmanager.repository.UserRepository;
+import com.taskmanager.utils.context.UserContextHolder;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -43,9 +48,15 @@ public class UserServiceImpUnitTest {
   private UserRequestDto userRequestDto;
   private UserResponseDto userResponseDto;
   private Pageable pageable;
+  
+  // Static mock for UserContextHolder
+  private MockedStatic<UserContextHolder> userContextHolderMock;
 
   @BeforeEach
   void setUp() {
+    // Initialize Static Mock
+    userContextHolderMock = mockStatic(UserContextHolder.class);
+    
     user =
         User.builder()
             .id(1L)
@@ -69,6 +80,12 @@ public class UserServiceImpUnitTest {
             .passwordHash("Test@1234")
             .build();
     pageable = PageRequest.of(0, 10);
+  }
+
+  @AfterEach
+  void tearDown() {
+    // Close the static mock after every test to prevent leaks
+    userContextHolderMock.close();
   }
 
   @Test
@@ -163,6 +180,7 @@ public class UserServiceImpUnitTest {
   void deleteUser_ShouldDeleteUser_WhenUserExists() {
     // Arrange
     Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
 
     when(userRepository.findById(userId)).thenReturn(Optional.ofNullable(user));
     doNothing().when(userRepository).delete(user);
@@ -178,15 +196,17 @@ public class UserServiceImpUnitTest {
   @Test
   void deleteUser_ShouldThrowException_WhenUserDoesNotExist() {
     // Arrange
-    when(userRepository.findById(anyLong())).thenReturn(Optional.empty());
+    Long userId = 999L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
     // Act & Assert
     assertThrows(
         UserNotFoundException.class,
         () -> {
-          userService.deleteUser(999L);
+          userService.deleteUser(userId);
         });
-    verify(userRepository, times(1)).findById(999L);
+    verify(userRepository, times(1)).findById(userId);
     verify(userRepository, never()).delete(any(User.class));
   }
 
@@ -204,11 +224,30 @@ public class UserServiceImpUnitTest {
   @Test
   void deleteUser_ShouldNotThrowException_WhenDeleteIsSuccessful() {
     // Arrange
-    when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    when(userRepository.findById(userId)).thenReturn(Optional.of(user));
     doNothing().when(userRepository).delete(user);
 
     // Act & Assert
-    assertDoesNotThrow(() -> userService.deleteUser(1L));
+    assertDoesNotThrow(() -> userService.deleteUser(userId));
     verify(userRepository, times(1)).delete(user);
+  }
+
+  @Test
+  void deleteUser_ShouldThrowForbiddenException_WhenDeletingAnotherUser() {
+    // Arrange - User 1 tries to delete User 2
+    Long currentUserId = 1L;
+    Long targetUserId = 2L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(currentUserId);
+
+    // Act & Assert
+    assertThrows(
+        ForbiddenException.class,
+        () -> {
+          userService.deleteUser(targetUserId);
+        });
+    verify(userRepository, never()).findById(anyLong());
+    verify(userRepository, never()).delete(any(User.class));
   }
 }
