@@ -30,8 +30,12 @@ public class AuthServiceImpl implements AuthService {
       throw new IllegalArgumentException();
     }
 
-    if (userRepository.existsByEmail(userRequestDto.getEmail())) {
-      throw new EmailAlreadyExistsException(userRequestDto.getEmail());
+    // Normalize email to lowercase
+    String normalizedEmail = userRequestDto.getEmail().toLowerCase().trim();
+    userRequestDto.setEmail(normalizedEmail);
+
+    if (userRepository.existsByEmail(normalizedEmail)) {
+      throw new EmailAlreadyExistsException(normalizedEmail);
     }
     User user = userMapper.toUser(userRequestDto);
     // hash the password before saving
@@ -42,11 +46,14 @@ public class AuthServiceImpl implements AuthService {
   }
 
   public AuthResponseDto login(LoginRequestDto loginRequest) {
+    // Normalize email to lowercase
+    String normalizedEmail = loginRequest.getEmail().toLowerCase().trim();
+    
     User user =
         userRepository
-            .findByEmail(loginRequest.getEmail())
+            .findByEmail(normalizedEmail)
             .orElseThrow(
-                () -> new UserNotFoundException("Email not found: " + loginRequest.getEmail()));
+                () -> new UserNotFoundException("Email not found: " + normalizedEmail));
 
     if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPasswordHash())) {
       throw new InvalidCredentialsException("Invalid credentials");
