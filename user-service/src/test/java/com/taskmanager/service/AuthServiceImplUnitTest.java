@@ -2,19 +2,28 @@ package com.taskmanager.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 import com.taskmanager.dtos.AuthResponseDto;
+import com.taskmanager.dtos.ForgotPasswordRequestDto;
 import com.taskmanager.dtos.LoginRequestDto;
+import com.taskmanager.dtos.ResetPasswordRequestDto;
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
 import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.InvalidCredentialsException;
+import com.taskmanager.exceptions.InvalidTokenException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
+import com.taskmanager.messaging.UserEventPublisher;
+import com.taskmanager.model.PasswordResetToken;
 import com.taskmanager.model.User;
+import com.taskmanager.repository.PasswordResetTokenRepository;
 import com.taskmanager.repository.UserRepository;
 import com.taskmanager.util.JwtUtil;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,14 +31,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
 
   @Mock private UserRepository userRepository;
+  @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
   @Mock private UserMapper userMapper;
   @Mock private PasswordEncoder passwordEncoder;
   @Mock private JwtUtil jwtUtil;
+  @Mock private UserEventPublisher userEventPublisher;
 
   @InjectMocks private AuthServiceImpl authService;
 
@@ -109,5 +121,149 @@ class AuthServiceImplTest {
 
     // Act & Assert
     assertThrows(InvalidCredentialsException.class, () -> authService.login(req));
+  }
+
+  // ========== Forgot Password Tests ==========
+
+  @Test
+  void forgotPassword_ShouldCreateTokenAndPublishEvent_WhenEmailExists() {
+    // Arrange
+    ReflectionTestUtils.setField(authService, "tokenExpirationMinutes", 30);
+    ReflectionTestUtils.setField(authService, "frontendResetUrl", "http://localhost:3000/reset-password");
+    
+    ForgotPasswordRequestDto req = new ForgotPasswordRequestDto("user@test.com");
+    User user = User.builder().id(1L).email("user@test.com").firstName("John").build();
+    
+    when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.of(user));
+    when(passwordResetTokenRepository.save(any(PasswordResetToken.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    
+    // Act
+    authService.forgotPassword(req);
+    
+    // Assert
+    verify(passwordResetTokenRepository).invalidateAllTokensForUser(user.getId());
+    verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
+    verify(userEventPublisher).publish(any());
+  }
+
+  @Test
+  void forgotPassword_ShouldNotThrow_WhenEmailDoesNotExist() {
+    // Arrange - This tests the anti-enumeration behavior
+    ForgotPasswordRequestDto req = new ForgotPasswordRequestDto("nonexistent@test.com");
+    when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.empty());
+    
+    // Act & Assert - Should not throw, to prevent email enumeration
+    assertDoesNotThrow(() -> authService.forgotPassword(req));
+    
+    verify(passwordResetTokenRepository, never()).save(any());
+    verify(userEventPublisher, never()).publish(any());
+  }
+
+  @Test
+  void forgotPassword_ShouldNormalizeEmail_ToLowerCase() {
+    // Arrange
+    ReflectionTestUtils.setField(authService, "tokenExpirationMinutes", 30);
+    ReflectionTestUtils.setField(authService, "frontendResetUrl", "http://localhost:3000/reset-password");
+    
+    ForgotPasswordRequestDto req = new ForgotPasswordRequestDto("USER@TEST.COM");
+    User user = User.builder().id(1L).email("user@test.com").firstName("John").build();
+    
+    when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(user));
+    when(passwordResetTokenRepository.save(any(PasswordResetToken.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    
+    // Act
+    authService.forgotPassword(req);
+    
+    // Assert
+    verify(userRepository).findByEmail("user@test.com");
+  }
+
+  // ========== Reset Password Tests ==========
+
+  @Test
+  void resetPassword_ShouldUpdatePassword_WhenTokenIsValid() {
+    // Arrange
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("valid-token", "newPassword123");
+    User user = User.builder().id(1L).email("user@test.com").build();
+    PasswordResetToken token = PasswordResetToken.builder()
+        .id(1L)
+        .user(user)
+        .tokenHash(anyValidTokenHash())
+        .expiresAt(LocalDateTime.now().plusMinutes(30))
+        .used(false)
+        .build();
+    
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encodedNewPassword");
+    
+    // Act
+    authService.resetPassword(req);
+    
+    // Assert
+    verify(userRepository).save(user);
+    verify(passwordResetTokenRepository).save(token);
+    verify(passwordResetTokenRepository).invalidateAllTokensForUser(user.getId());
+    assertEquals("encodedNewPassword", user.getPasswordHash());
+    assertTrue(token.getUsed());
+  }
+
+  @Test
+  void resetPassword_ShouldThrowInvalidTokenException_WhenTokenNotFound() {
+    // Arrange
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("invalid-token", "newPassword123");
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+    
+    // Act & Assert
+    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
+    
+    verify(userRepository, never()).save(any());
+  }
+
+  @Test
+  void resetPassword_ShouldThrowInvalidTokenException_WhenTokenIsExpired() {
+    // Arrange
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("expired-token", "newPassword123");
+    User user = User.builder().id(1L).email("user@test.com").build();
+    PasswordResetToken token = PasswordResetToken.builder()
+        .id(1L)
+        .user(user)
+        .tokenHash(anyValidTokenHash())
+        .expiresAt(LocalDateTime.now().minusMinutes(1)) // Expired
+        .used(false)
+        .build();
+    
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+    
+    // Act & Assert
+    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
+    
+    verify(userRepository, never()).save(any());
+  }
+
+  @Test
+  void resetPassword_ShouldThrowInvalidTokenException_WhenTokenAlreadyUsed() {
+    // Arrange
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("used-token", "newPassword123");
+    User user = User.builder().id(1L).email("user@test.com").build();
+    PasswordResetToken token = PasswordResetToken.builder()
+        .id(1L)
+        .user(user)
+        .tokenHash(anyValidTokenHash())
+        .expiresAt(LocalDateTime.now().plusMinutes(30))
+        .used(true) // Already used
+        .build();
+    
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+    
+    // Act & Assert
+    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
+    
+    verify(userRepository, never()).save(any());
+  }
+
+  private String anyValidTokenHash() {
+    return "0".repeat(64); // Valid SHA-256 hash length
   }
 }

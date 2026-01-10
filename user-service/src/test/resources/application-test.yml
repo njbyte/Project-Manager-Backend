@@ -14,6 +14,9 @@ spring:
         dialect: org.hibernate.dialect.H2Dialect
   flyway:
     enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
 
 eureka:
   client:
@@ -22,3 +25,11 @@ eureka:
 grpc:
   server:
     port: -1
+
+app:
+  kafka:
+    topics:
+      notifications: notifications-topic-test
+  password-reset:
+    token-expiration-minutes: 30
+    frontend-url: http://localhost:3000/reset-password

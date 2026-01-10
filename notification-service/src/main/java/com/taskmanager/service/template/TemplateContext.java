@@ -55,6 +55,31 @@ public record TemplateContext(
         };
     }
 
+    // Password reset specific accessors
+    public String userName() {
+        return getString("userName", "User");
+    }
+
+    public String resetLink() {
+        return getString("resetLink", "");
+    }
+
+    public String resetToken() {
+        return getString("resetToken", "");
+    }
+
+    public String userEmail() {
+        return getString("userEmail", "");
+    }
+
+    public int expirationMinutes() {
+        Object value = attributes != null ? attributes.get("expirationMinutes") : null;
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        return 30; // default
+    }
+
     private String getString(String key, String defaultValue) {
         if (attributes == null) return defaultValue;
         Object value = attributes.get(key);

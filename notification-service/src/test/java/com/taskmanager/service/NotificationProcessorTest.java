@@ -19,8 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -271,6 +270,138 @@ class NotificationProcessorTest {
             processor.process(event);
 
             verify(templateService).render(any(), any(), any(), eq("Project Manager"));
+        }
+    }
+
+    @Nested
+    @DisplayName("PASSWORD_RESET Processing Tests")
+    class PasswordResetProcessingTests {
+
+        @Test
+        @DisplayName("Should process PASSWORD_RESET without calling audienceResolver")
+        void shouldProcessPasswordResetWithoutAudienceResolver() {
+            NotificationEventV1 event = createPasswordResetEvent(
+                    "john@example.com", "John Doe", 1L);
+
+            when(templateService.render(any(), any(), any(), any()))
+                    .thenReturn(new NotificationMessage(NotificationEventV1.Channel.EMAIL, "Subject", "Body"));
+
+            processor.process(event);
+
+            // Should NOT call audienceResolver for PASSWORD_RESET
+            verifyNoInteractions(audienceResolver);
+            verify(templateService).render(eq(event), eq(NotificationEventV1.Channel.EMAIL), any(), isNull());
+            verify(emailChannel).send(any(), any(), eq(event));
+        }
+
+        @Test
+        @DisplayName("Should create recipient from event attributes")
+        void shouldCreateRecipientFromEventAttributes() {
+            NotificationEventV1 event = createPasswordResetEvent(
+                    "test@example.com", "Test User", 42L);
+
+            ArgumentCaptor<ResolvedRecipient> recipientCaptor = ArgumentCaptor.forClass(ResolvedRecipient.class);
+            when(templateService.render(any(), any(), recipientCaptor.capture(), any()))
+                    .thenReturn(new NotificationMessage(NotificationEventV1.Channel.EMAIL, "Subject", "Body"));
+
+            processor.process(event);
+
+            ResolvedRecipient capturedRecipient = recipientCaptor.getValue();
+            assertEquals("test@example.com", capturedRecipient.email());
+            assertEquals("Test User", capturedRecipient.name());
+            assertEquals(42L, capturedRecipient.userId());
+        }
+
+        @Test
+        @DisplayName("Should skip PASSWORD_RESET when email is missing")
+        void shouldSkipPasswordResetWhenEmailMissing() {
+            NotificationEventV1 event = new NotificationEventV1(
+                    1, eventId, NotificationType.PASSWORD_RESET, Instant.now(),
+                    new NotificationEventV1.Producer("user-service", "1.0.0"),
+                    null, UUID.randomUUID().toString(),
+                    new NotificationEventV1.Audience(List.of()),
+                    new NotificationEventV1.Entities(null, null, null, 1L),
+                    Map.of("userName", "John"), // Missing userEmail
+                    new NotificationEventV1.Delivery(
+                            List.of(NotificationEventV1.Channel.EMAIL),
+                            NotificationEventV1.Priority.HIGH
+                    )
+            );
+
+            processor.process(event);
+
+            verifyNoInteractions(templateService);
+            verify(emailChannel, never()).send(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("Should skip PASSWORD_RESET when attributes are null")
+        void shouldSkipPasswordResetWhenAttributesNull() {
+            NotificationEventV1 event = new NotificationEventV1(
+                    1, eventId, NotificationType.PASSWORD_RESET, Instant.now(),
+                    new NotificationEventV1.Producer("user-service", "1.0.0"),
+                    null, UUID.randomUUID().toString(),
+                    new NotificationEventV1.Audience(List.of()),
+                    new NotificationEventV1.Entities(null, null, null, 1L),
+                    null, // null attributes
+                    new NotificationEventV1.Delivery(
+                            List.of(NotificationEventV1.Channel.EMAIL),
+                            NotificationEventV1.Priority.HIGH
+                    )
+            );
+
+            processor.process(event);
+
+            verifyNoInteractions(templateService);
+            verify(emailChannel, never()).send(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("Should use default userName when missing")
+        void shouldUseDefaultUserNameWhenMissing() {
+            NotificationEventV1 event = new NotificationEventV1(
+                    1, eventId, NotificationType.PASSWORD_RESET, Instant.now(),
+                    new NotificationEventV1.Producer("user-service", "1.0.0"),
+                    null, UUID.randomUUID().toString(),
+                    new NotificationEventV1.Audience(List.of()),
+                    new NotificationEventV1.Entities(null, null, null, 1L),
+                    Map.of("userEmail", "test@example.com"), // Missing userName
+                    new NotificationEventV1.Delivery(
+                            List.of(NotificationEventV1.Channel.EMAIL),
+                            NotificationEventV1.Priority.HIGH
+                    )
+            );
+
+            ArgumentCaptor<ResolvedRecipient> recipientCaptor = ArgumentCaptor.forClass(ResolvedRecipient.class);
+            when(templateService.render(any(), any(), recipientCaptor.capture(), any()))
+                    .thenReturn(new NotificationMessage(NotificationEventV1.Channel.EMAIL, "Subject", "Body"));
+
+            processor.process(event);
+
+            ResolvedRecipient capturedRecipient = recipientCaptor.getValue();
+            assertEquals("User", capturedRecipient.name()); // Default value
+        }
+
+        private NotificationEventV1 createPasswordResetEvent(String email, String userName, Long userId) {
+            return new NotificationEventV1(
+                    1, eventId, NotificationType.PASSWORD_RESET, Instant.now(),
+                    new NotificationEventV1.Producer("user-service", "1.0.0"),
+                    null, UUID.randomUUID().toString(),
+                    new NotificationEventV1.Audience(List.of(
+                            new NotificationEventV1.Audience.UserIds(List.of(userId))
+                    )),
+                    new NotificationEventV1.Entities(null, null, null, userId),
+                    Map.of(
+                            "userEmail", email,
+                            "userName", userName,
+                            "resetLink", "http://localhost:3000/reset?token=abc",
+                            "expirationMinutes", 30
+                    ),
+                    new NotificationEventV1.Delivery(
+                            List.of(NotificationEventV1.Channel.EMAIL),
+                            NotificationEventV1.Priority.HIGH
+                    )
+            );
         }
     }
 
