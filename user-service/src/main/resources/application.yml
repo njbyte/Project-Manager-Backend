@@ -18,9 +18,23 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
     baseline-version: 0
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
 jwt:
   secret: vQtwi03LkJVn8koqVNHyAQQ/OanLOGSn0/LYCAUUwi3EcgpWB5Br3DOa9UA4YCNmvvVKkt57MXiiWpJ/j6O3DQ== # temporary secret for development/ use .env var in production
   expiration: 86400000
+
+app:
+  kafka:
+    topics:
+      notifications: notifications-topic
+  password-reset:
+    token-expiration-minutes: 30
+    frontend-url: http://localhost:3000/reset-password
+
 server:
   # I only see one instance even though I ran 2, this is because
   # When you set server.port: 0, both instances technically report "port 0" during the initial configuration phase
