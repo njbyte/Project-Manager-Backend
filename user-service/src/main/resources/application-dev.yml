@@ -7,6 +7,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none
+  kafka:
+    bootstrap-servers: localhost:9092
 
 server:
   port: 0 # allow multiple local instances

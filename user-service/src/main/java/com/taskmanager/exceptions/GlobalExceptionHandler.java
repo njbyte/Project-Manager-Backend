@@ -95,6 +95,18 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
   }
 
+  @ExceptionHandler(InvalidTokenException.class)
+  public ResponseEntity<ErrorResponseDto> handleInvalidTokenException(InvalidTokenException ex) {
+    ErrorResponseDto error =
+        ErrorResponseDto.builder()
+            .timestamp(LocalDateTime.now())
+            .status(HttpStatus.BAD_REQUEST.value())
+            .error("Bad Request")
+            .message(ex.getMessage())
+            .build();
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+  }
+
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ErrorResponseDto> handleGenericException(Exception ex) {
     ErrorResponseDto error =
