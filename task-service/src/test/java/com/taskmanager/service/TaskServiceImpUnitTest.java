@@ -24,6 +24,7 @@ import com.taskmanager.enums.TaskStatus;
 import com.taskmanager.exception.ResourceNotFoundException;
 import com.taskmanager.grpc.GrpcUserDto;
 import com.taskmanager.mapper.TaskMapper;
+import com.taskmanager.messaging.TaskEventPublisher;
 import com.taskmanager.model.Task;
 import com.taskmanager.repository.TaskRepository;
 import java.time.LocalDateTime;
@@ -49,6 +50,7 @@ public class TaskServiceImpUnitTest {
   @Mock private UserGrpcClient userGrpcClient;
   @Mock private ProjectGrpcClient projectGrpcClient;
   @Mock private TaskMapper taskMapper;
+  @Mock private TaskEventPublisher taskEventPublisher;
   @InjectMocks private TaskServiceImp taskService;
 
   private CreateTaskRequest createRequest;
@@ -107,7 +109,14 @@ public class TaskServiceImpUnitTest {
             .projectId(100L)
             .build();
 
-    testTask = Task.builder().id(1L).name("Test Task").userId(1L).projectId(100L).build();
+    testTask = Task.builder()
+        .id(1L)
+        .name("Test Task")
+        .userId(1L)
+        .projectId(100L)
+        .createdAt(now)
+        .updatedAt(now)
+        .build();
 
     testResponse = TaskResponse.builder().id(1L).name("Test Task").build();
   }

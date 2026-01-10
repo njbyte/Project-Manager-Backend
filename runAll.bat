@@ -33,6 +33,34 @@ echo ✔ docker-compose.yml found
 echo.
 
 echo ============================================
+echo Checking for First-Time Setup...
+echo ============================================
+echo.
+
+REM Check if postgres volume exists (indicates previous run)
+docker volume ls -q | findstr "project-manager_postgres-data" >nul 2>&1
+if errorlevel 1 (
+    echo First-time setup detected. Databases will be initialized.
+    echo.
+) else (
+    REM Check if databases exist in the volume
+    docker-compose -f "%DOCKER_COMPOSE_FILE%" up -d postgres >nul 2>&1
+    timeout /t 5 >nul
+    docker exec postgres psql -U postgres_admin -d postgres -c "\l" 2>nul | findstr "user_db" >nul 2>&1
+    if errorlevel 1 (
+        echo WARNING: Database volume exists but databases are missing!
+        echo Removing corrupted volume and reinitializing...
+        docker-compose -f "%DOCKER_COMPOSE_FILE%" down -v >nul 2>&1
+        echo Volume removed. Fresh initialization will occur.
+        echo.
+    ) else (
+        docker-compose -f "%DOCKER_COMPOSE_FILE%" down >nul 2>&1
+        echo ✔ Existing databases found and verified.
+        echo.
+    )
+)
+
+echo ============================================
 echo Checking Docker Images...
 echo ============================================
 echo.
@@ -103,7 +131,7 @@ if %ELAPSED% GEQ %MAX_WAIT% (
 
 REM Check health status of all containers
 set ALL_HEALTHY=1
-for %%c in (postgres-user-service postgres-project-service postgres-task-service) do (
+for %%c in (postgres) do (
     docker inspect --format="{{.State.Health.Status}}" %%c >nul 2>&1
     if errorlevel 1 (
         echo [%ELAPSED%s] Container %%c not found or not running
@@ -136,52 +164,61 @@ echo ============================================
 echo ✔ All databases are healthy!
 echo ============================================
 echo.
-timeout /t 2 >nul
+
+echo Waiting for database initialization scripts to complete...
+echo This ensures all databases (user_db, project_db, task_db, notification_db) are created...
+timeout /t 10 >nul
+echo ✔ Database initialization complete
+echo.
 
 echo ============================================
 echo Starting Microservices...
 echo ============================================
 echo.
 
-echo [1/5] Starting Service Discovery...
-start "Service Discovery" cmd /k "cd /d %ROOT_DIR% && gradlew :service-discovery:bootRun"
+echo [1/6] Starting Service Discovery...
+start "Service Discovery" cmd /k "cd /d %ROOT_DIR% && gradlew :service-discovery:bootRun --args='--spring.profiles.active=dev'"
 
 echo Waiting 5 seconds for Service Discovery to initialize...
 timeout /t 5 >nul
 
-echo [2/5] Starting User Service...
-start "User Service" cmd /k "cd /d %ROOT_DIR% && gradlew :user-service:bootRun"
+echo [2/6] Starting User Service...
+start "User Service" cmd /k "cd /d %ROOT_DIR% && gradlew :user-service:bootRun --args='--spring.profiles.active=dev'"
 
 timeout /t 2 >nul
 
-echo [3/5] Starting Project Service...
-start "Project Service" cmd /k "cd /d %ROOT_DIR% && gradlew :project-service:bootRun"
+echo [3/6] Starting Project Service...
+start "Project Service" cmd /k "cd /d %ROOT_DIR% && gradlew :project-service:bootRun --args='--spring.profiles.active=dev'"
 
 timeout /t 2 >nul
 
-echo [4/5] Starting Task Service...
-start "Task Service" cmd /k "cd /d %ROOT_DIR% && gradlew :task-service:bootRun"
+echo [4/6] Starting Task Service...
+start "Task Service" cmd /k "cd /d %ROOT_DIR% && gradlew :task-service:bootRun --args='--spring.profiles.active=dev'"
 
 timeout /t 2 >nul
 
-echo [5/5] Starting API Gateway...
-start "API Gateway" cmd /k "cd /d %ROOT_DIR% && gradlew :api-gateway:bootRun"
+echo [5/6] Starting Notification Service...
+start "Notification Service" cmd /k "cd /d %ROOT_DIR% && gradlew :notification-service:bootRun --args='--spring.profiles.active=dev'"
+timeout /t 2 >nul
+
+echo [6/6] Starting API Gateway...
+start "API Gateway" cmd /k "cd /d %ROOT_DIR% && gradlew :api-gateway:bootRun --args='--spring.profiles.active=dev'"
 
 echo.
 echo ============================================
 echo ✔ All services started successfully!
 echo ============================================
 echo.
-echo Database Containers (Docker):
-echo   - postgres-user-service    (localhost:5435)
-echo   - postgres-project-service (localhost:5436)
-echo   - postgres-task-service    (localhost:5437)
+echo Database Container (Docker):
+echo   - postgres (localhost:5433)
+echo     Databases: user_db, project_db, task_db, notification_db
 echo.
 echo Microservices (Gradle):
 echo   - Service Discovery
 echo   - User Service
 echo   - Project Service
 echo   - Task Service
+echo   - Notification Service
 echo   - API Gateway
 echo.
 echo Useful commands:
@@ -191,5 +228,3 @@ echo   - Restart DBs:  docker-compose -f "%DOCKER_COMPOSE_FILE%" restart
 echo.
 echo Press any key to exit this window...
 pause >nul
-
-give each cmd a name

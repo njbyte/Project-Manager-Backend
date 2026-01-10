@@ -24,6 +24,8 @@ dependencies {
     
     // Use the shared proto module
     implementation project(':proto-common')
+
+    implementation 'org.springframework.kafka:spring-kafka'
     
     // Enable gRPC Client
     implementation 'net.devh:grpc-client-spring-boot-starter:3.1.0.RELEASE'

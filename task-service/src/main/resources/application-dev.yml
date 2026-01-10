@@ -1,18 +1,21 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/task_db
-    username: postgres
+    url: jdbc:postgresql://localhost:5433/task_db
+    username: postgres_admin
     password: password
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
+  kafka:
+    bootstrap-servers: localhost:9092
 
 server:
   port: 0 # Random HTTP port
 
 eureka:
   client:
+    enabled: true
     service-url:
       defaultZone: http://localhost:8761/eureka/
     register-with-eureka: true

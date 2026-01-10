@@ -6,6 +6,7 @@ import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
+import com.taskmanager.event.NotificationEventPublisher;
 import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.ForbiddenException;
 import com.taskmanager.exception.ResourceNotFoundException;
@@ -34,6 +35,7 @@ public class ProjectServiceImpl implements ProjectService {
   private ProjectMapper projectMapper;
   private ProjectMemberRepository projectMemberRepository;
   private UserGrpcClient userGrpcClient;
+  private NotificationEventPublisher notificationEventPublisher;
 
   @Override
   public ProjectResponse createProject(CreateProjectRequest request) {
@@ -84,7 +86,22 @@ public class ProjectServiceImpl implements ProjectService {
     if (!project.getOwnerId().equals(currentUserId)) {
       throw new ForbiddenException();
     }
+    Project project = projectRepository
+        .findById(id)
+        .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
+    
+    // Collect all member IDs before deletion
+    List<Long> memberUserIds = project.getMembers().stream()
+        .map(ProjectMember::getUserId)
+        .collect(Collectors.toList());
+    
+    String projectName = project.getName();
+    Long actorUserId = project.getOwnerId(); // TODO: Get from authenticated user context
+    
     projectRepository.deleteById(id);
+    
+    // Publish Kafka event - audience is ALL members of the project
+    notificationEventPublisher.publishProjectDeletedEvent(id, projectName, memberUserIds, actorUserId);
   }
 
   @Override
@@ -129,6 +146,17 @@ public class ProjectServiceImpl implements ProjectService {
                             + userId
                             + " to projectId: "
                             + projectId));
+    
+    // Publish Kafka event - audience is ONLY the added member
+    // TODO: Get actorUserId from authenticated user context when auth is implemented
+    Long actorUserId = project.getOwnerId(); // For now, assume the owner is the actor
+    notificationEventPublisher.publishMemberAddedEvent(
+        projectId,
+        userId,
+        actorUserId,
+        project.getName()
+    );
+    
     return projectMapper.toProjectMemberResponseDto(savedMember);
   }
 
@@ -153,6 +181,16 @@ public class ProjectServiceImpl implements ProjectService {
 
     project.removeMember(userId);
     projectRepository.save(project);
+
+    // Publish Kafka event - audience is ONLY the removed user
+    // TODO: Get actorUserId from authenticated user context when auth is implemented
+    Long actorUserId = project.getOwnerId(); // For now, assume the owner is the actor
+    notificationEventPublisher.publishMemberRemovedEvent(
+        projectId, 
+        userId, 
+        actorUserId, 
+        project.getName()
+    );
   }
 
   @Override

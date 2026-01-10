@@ -12,6 +12,7 @@ import com.taskmanager.dto.ProjectMemberResponse;
 import com.taskmanager.dto.ProjectResponse;
 import com.taskmanager.dto.RichProjectMembers;
 import com.taskmanager.dto.UpdateProjectRequest;
+import com.taskmanager.event.NotificationEventPublisher;
 import com.taskmanager.exception.ConflictException;
 import com.taskmanager.exception.ForbiddenException;
 import com.taskmanager.exception.ResourceNotFoundException;
@@ -48,6 +49,7 @@ class ProjectServiceImplTest {
   @Mock private ProjectMemberRepository projectMemberRepository;
   @Mock private ProjectMapper projectMapper;
   @Mock private UserGrpcClient userGrpcClient;
+  @Mock private NotificationEventPublisher notificationEventPublisher;
   @InjectMocks private ProjectServiceImpl projectService;
 
   private Project testProject;
@@ -198,14 +200,22 @@ class ProjectServiceImplTest {
 
     assertThrows(ForbiddenException.class, () -> projectService.deleteProject(1L));
     verify(projectRepository, never()).deleteById(anyLong());
+    // Assert
+    verify(projectRepository, times(1)).findById(1L);
+    verify(projectRepository, times(1)).deleteById(1L);
+    verify(notificationEventPublisher, times(1)).publishProjectDeletedEvent(
+        anyLong(), any(), anyList(), anyLong());
   }
 
   @Test
   void deleteProject_NonExistingId_ThrowsResourceNotFoundException() {
     userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(OWNER_ID);
+    // Arrange
     when(projectRepository.findById(999L)).thenReturn(Optional.empty());
 
     assertThrows(ResourceNotFoundException.class, () -> projectService.deleteProject(999L));
+    verify(projectRepository, times(1)).findById(999L);
+    verify(projectRepository, never()).deleteById(anyLong());
   }
 
   // --- Add Member Tests ---
