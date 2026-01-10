@@ -42,13 +42,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.multipart.MultipartFile;
 
 @ExtendWith(MockitoExtension.class)
 public class UserServiceImpUnitTest {
   @Mock private UserRepository userRepository;
   @Mock private UserMapper userMapper;
   @Mock private PasswordEncoder passwordEncoder;
+  @Mock private FileStorageService fileStorageService;
   @InjectMocks private UserServiceImp userService;
 
   private User user;
@@ -563,5 +566,212 @@ public class UserServiceImpUnitTest {
     
     // Act & Assert
     assertThrows(IllegalArgumentException.class, () -> userService.updatePassword(null, updateDto));
+  }
+
+  // ==================== Profile Picture Tests ====================
+
+  @Test
+  void uploadProfilePicture_ShouldUploadSuccessfully_WhenUserHasNoExistingPicture() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl(null)
+        .build();
+    
+    User savedUser = User.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl("users/1/abc123.jpg")
+        .build();
+    
+    UserResponseDto expectedResponse = UserResponseDto.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl("users/1/abc123.jpg")
+        .build();
+    
+    MockMultipartFile file = new MockMultipartFile(
+        "file", "test.jpg", "image/jpeg", "test image content".getBytes());
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(fileStorageService.storeFile(file, userId)).thenReturn("users/1/abc123.jpg");
+    when(userRepository.save(any(User.class))).thenReturn(savedUser);
+    when(userMapper.toResponseDto(savedUser)).thenReturn(expectedResponse);
+    
+    // Act
+    UserResponseDto result = userService.uploadProfilePicture(file);
+    
+    // Assert
+    assertNotNull(result);
+    assertEquals("users/1/abc123.jpg", result.getProfilePictureUrl());
+    verify(fileStorageService, never()).deleteFile(anyString());
+    verify(fileStorageService).storeFile(file, userId);
+    verify(userRepository).save(any(User.class));
+  }
+
+  @Test
+  void uploadProfilePicture_ShouldDeleteOldAndUploadNew_WhenUserHasExistingPicture() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    String oldPictureUrl = "users/1/old-picture.jpg";
+    User existingUser = User.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl(oldPictureUrl)
+        .build();
+    
+    User savedUser = User.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl("users/1/new-picture.jpg")
+        .build();
+    
+    UserResponseDto expectedResponse = UserResponseDto.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl("users/1/new-picture.jpg")
+        .build();
+    
+    MockMultipartFile file = new MockMultipartFile(
+        "file", "new-test.jpg", "image/jpeg", "new test image content".getBytes());
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(fileStorageService.deleteFile(oldPictureUrl)).thenReturn(true);
+    when(fileStorageService.storeFile(file, userId)).thenReturn("users/1/new-picture.jpg");
+    when(userRepository.save(any(User.class))).thenReturn(savedUser);
+    when(userMapper.toResponseDto(savedUser)).thenReturn(expectedResponse);
+    
+    // Act
+    UserResponseDto result = userService.uploadProfilePicture(file);
+    
+    // Assert
+    assertNotNull(result);
+    assertEquals("users/1/new-picture.jpg", result.getProfilePictureUrl());
+    verify(fileStorageService).deleteFile(oldPictureUrl);
+    verify(fileStorageService).storeFile(file, userId);
+    verify(userRepository).save(any(User.class));
+  }
+
+  @Test
+  void uploadProfilePicture_ShouldThrowForbiddenException_WhenUserNotAuthenticated() {
+    // Arrange
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(null);
+    
+    MockMultipartFile file = new MockMultipartFile(
+        "file", "test.jpg", "image/jpeg", "test image content".getBytes());
+    
+    // Act & Assert
+    assertThrows(ForbiddenException.class, () -> userService.uploadProfilePicture(file));
+    verify(userRepository, never()).findById(anyLong());
+    verify(fileStorageService, never()).storeFile(any(), anyLong());
+  }
+
+  @Test
+  void uploadProfilePicture_ShouldThrowUserNotFoundException_WhenUserDoesNotExist() {
+    // Arrange
+    Long userId = 999L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    MockMultipartFile file = new MockMultipartFile(
+        "file", "test.jpg", "image/jpeg", "test image content".getBytes());
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.empty());
+    
+    // Act & Assert
+    assertThrows(UserNotFoundException.class, () -> userService.uploadProfilePicture(file));
+    verify(fileStorageService, never()).storeFile(any(), anyLong());
+  }
+
+  @Test
+  void deleteProfilePicture_ShouldDeleteSuccessfully_WhenUserHasPicture() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    String pictureUrl = "users/1/picture.jpg";
+    User existingUser = User.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl(pictureUrl)
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    when(fileStorageService.deleteFile(pictureUrl)).thenReturn(true);
+    when(userRepository.save(any(User.class))).thenReturn(existingUser);
+    
+    // Act
+    assertDoesNotThrow(() -> userService.deleteProfilePicture());
+    
+    // Assert
+    verify(fileStorageService).deleteFile(pictureUrl);
+    verify(userRepository).save(any(User.class));
+  }
+
+  @Test
+  void deleteProfilePicture_ShouldDoNothing_WhenUserHasNoPicture() {
+    // Arrange
+    Long userId = 1L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    User existingUser = User.builder()
+        .id(userId)
+        .firstName("John")
+        .lastName("Doe")
+        .email("john@example.com")
+        .profilePictureUrl(null)
+        .build();
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.of(existingUser));
+    
+    // Act
+    assertDoesNotThrow(() -> userService.deleteProfilePicture());
+    
+    // Assert
+    verify(fileStorageService, never()).deleteFile(anyString());
+    verify(userRepository, never()).save(any(User.class));
+  }
+
+  @Test
+  void deleteProfilePicture_ShouldThrowForbiddenException_WhenUserNotAuthenticated() {
+    // Arrange
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(null);
+    
+    // Act & Assert
+    assertThrows(ForbiddenException.class, () -> userService.deleteProfilePicture());
+    verify(userRepository, never()).findById(anyLong());
+    verify(fileStorageService, never()).deleteFile(anyString());
+  }
+
+  @Test
+  void deleteProfilePicture_ShouldThrowUserNotFoundException_WhenUserDoesNotExist() {
+    // Arrange
+    Long userId = 999L;
+    userContextHolderMock.when(UserContextHolder::getUserId).thenReturn(userId);
+    
+    when(userRepository.findById(userId)).thenReturn(Optional.empty());
+    
+    // Act & Assert
+    assertThrows(UserNotFoundException.class, () -> userService.deleteProfilePicture());
+    verify(fileStorageService, never()).deleteFile(anyString());
   }
 }

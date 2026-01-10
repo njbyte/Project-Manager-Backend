@@ -5,6 +5,7 @@ import com.taskmanager.dtos.UpdateUserInfoDto;
 import com.taskmanager.dtos.UserResponseDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface UserService {
   Page<UserResponseDto> getAllUsers(Pageable pageable);
@@ -16,4 +17,17 @@ public interface UserService {
   UserResponseDto updateUserInfo(Long id, UpdateUserInfoDto updateUserInfoDto);
 
   void updatePassword(Long id, UpdatePasswordDto updatePasswordDto);
+
+  /**
+   * Upload or replace the profile picture for the authenticated user.
+   * 
+   * @param file the image file to upload
+   * @return the updated user with profile picture URL
+   */
+  UserResponseDto uploadProfilePicture(MultipartFile file);
+
+  /**
+   * Delete the profile picture for the authenticated user.
+   */
+  void deleteProfilePicture();
 }

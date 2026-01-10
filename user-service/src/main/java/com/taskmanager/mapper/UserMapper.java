@@ -13,6 +13,7 @@ public interface UserMapper {
   @Mapping(target = "id", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
+  @Mapping(target = "profilePictureUrl", ignore = true)
   User toUser(UserRequestDto userRequestDto);
 
   UserResponseDto toResponseDto(User user);
