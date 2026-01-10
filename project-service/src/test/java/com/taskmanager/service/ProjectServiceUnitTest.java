@@ -199,11 +199,10 @@ class ProjectServiceImplTest {
     when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
 
     assertThrows(ForbiddenException.class, () -> projectService.deleteProject(1L));
-    verify(projectRepository, never()).deleteById(anyLong());
-    // Assert
+    // Assert - when ForbiddenException is thrown, deleteById should never be called
     verify(projectRepository, times(1)).findById(1L);
-    verify(projectRepository, times(1)).deleteById(1L);
-    verify(notificationEventPublisher, times(1)).publishProjectDeletedEvent(
+    verify(projectRepository, never()).deleteById(anyLong());
+    verify(notificationEventPublisher, never()).publishProjectDeletedEvent(
         anyLong(), any(), anyList(), anyLong());
   }
 
@@ -227,6 +226,7 @@ class ProjectServiceImplTest {
 
     when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
     when(projectMemberRepository.existsByIdUserIdAndIdProjectId(userIdToAdd, 1L)).thenReturn(false);
+    when(userGrpcClient.userExists(userIdToAdd)).thenReturn(true);
     when(projectRepository.save(any(Project.class))).thenReturn(testProject);
     // Mock retrieval of the saved member
     when(projectMemberRepository.findById(any(ProjectMemberId.class)))

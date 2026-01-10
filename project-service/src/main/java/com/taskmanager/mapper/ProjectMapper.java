@@ -15,6 +15,7 @@ public interface ProjectMapper {
   @Mapping(target = "createdAt", ignore = true)
   @Mapping(target = "updatedAt", ignore = true)
   @Mapping(target = "members", ignore = true)
+  @Mapping(target = "ownerId", ignore = true)
   Project toEntity(CreateProjectRequest request);
 
   ProjectResponse toProjectResponseDto(Project project);
