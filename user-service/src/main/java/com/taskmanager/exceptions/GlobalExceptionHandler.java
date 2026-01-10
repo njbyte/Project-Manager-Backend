@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -105,6 +106,31 @@ public class GlobalExceptionHandler {
             .message(ex.getMessage())
             .build();
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+  }
+
+  @ExceptionHandler(FileStorageException.class)
+  public ResponseEntity<ErrorResponseDto> handleFileStorageException(FileStorageException ex) {
+    ErrorResponseDto error =
+        ErrorResponseDto.builder()
+            .timestamp(LocalDateTime.now())
+            .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
+            .error("File Storage Error")
+            .message(ex.getMessage())
+            .build();
+    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ErrorResponseDto> handleMaxUploadSizeExceededException(
+      MaxUploadSizeExceededException ex) {
+    ErrorResponseDto error =
+        ErrorResponseDto.builder()
+            .timestamp(LocalDateTime.now())
+            .status(HttpStatus.PAYLOAD_TOO_LARGE.value())
+            .error("Payload Too Large")
+            .message("File size exceeds maximum allowed size")
+            .build();
+    return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(error);
   }
 
   @ExceptionHandler(Exception.class)

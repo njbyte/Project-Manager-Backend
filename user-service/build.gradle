@@ -32,6 +32,9 @@ dependencies {
     // Kafka for password reset notifications
     implementation 'org.springframework.kafka:spring-kafka'
 
+    // Apache Tika for MIME type detection
+    implementation 'org.apache.tika:tika-core:2.9.1'
+
     runtimeOnly 'org.postgresql:postgresql'
 }
 
