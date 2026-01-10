@@ -3,11 +3,20 @@
  */
 package com.taskmanager;
 
+import com.taskmanager.events.NotificationEventV1;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
+@ActiveProfiles("test")
 class UserServiceApplicationTest {
+  
+  @MockBean
+  private KafkaTemplate<String, NotificationEventV1> kafkaTemplate;
+  
   @Test
   void contextLoads() {}
 }

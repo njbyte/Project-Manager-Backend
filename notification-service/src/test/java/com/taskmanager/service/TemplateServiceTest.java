@@ -46,7 +46,8 @@ class TemplateServiceTest {
                 new TaskUpdatedTemplate(),
                 new ProjectMemberAddedTemplate(),
                 new ProjectMemberRemovedTemplate(),
-                new ProjectDeletedTemplate()
+                new ProjectDeletedTemplate(),
+                new PasswordResetTemplate()
         );
         templateService = new TemplateService(projectClient, templates);
     }
@@ -520,6 +521,112 @@ class TemplateServiceTest {
 
             // Should use default "Unnamed Task" when taskName is blank
             assertTrue(message.subject().contains("Unnamed Task"));
+        }
+    }
+
+    @Nested
+    @DisplayName("PASSWORD_RESET Template Tests")
+    class PasswordResetTemplateTests {
+
+        @Test
+        @DisplayName("Should render password reset HTML email with all attributes")
+        void shouldRenderPasswordResetEmail() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PASSWORD_RESET,
+                    Map.of(
+                            "userName", "John Doe",
+                            "resetLink", "http://localhost:3000/reset-password?token=abc123",
+                            "resetToken", "abc123",
+                            "userEmail", "john@example.com",
+                            "expirationMinutes", 30
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, null);
+
+            assertEquals(NotificationEventV1.Channel.EMAIL, message.channel());
+            assertTrue(message.isHtml(), "Password reset email should be HTML");
+            assertTrue(message.subject().contains("Reset Your Password"));
+            assertTrue(message.body().contains("John Doe"));
+            assertTrue(message.body().contains("http://localhost:3000/reset-password?token=abc123"));
+            assertTrue(message.body().contains("30 minutes"));
+            assertTrue(message.body().contains("<!DOCTYPE html>"));
+            assertTrue(message.body().contains("Reset My Password"));
+            assertTrue(message.body().contains("Security Tips"));
+        }
+
+        @Test
+        @DisplayName("Should render password reset email with default values when attributes missing")
+        void shouldRenderPasswordResetWithDefaultValues() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PASSWORD_RESET,
+                    Map.of(
+                            "resetLink", "http://localhost:3000/reset"
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, null);
+
+            assertTrue(message.subject().contains("Reset Your Password"));
+            assertTrue(message.body().contains("User")); // Default userName
+            assertTrue(message.body().contains("30 minutes")); // Default expiration
+        }
+
+        @Test
+        @DisplayName("Should escape HTML in reset link to prevent XSS")
+        void shouldEscapeHtmlInResetLink() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PASSWORD_RESET,
+                    Map.of(
+                            "userName", "<script>alert('xss')</script>",
+                            "resetLink", "http://example.com?param=<script>"
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, null);
+
+            assertFalse(message.body().contains("<script>"));
+            assertTrue(message.body().contains("&lt;script&gt;"));
+        }
+
+        @Test
+        @DisplayName("Should include warning about link expiration")
+        void shouldIncludeExpirationWarning() {
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PASSWORD_RESET,
+                    Map.of(
+                            "resetLink", "http://localhost:3000/reset",
+                            "expirationMinutes", 15
+                    )
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, null);
+
+            assertTrue(message.body().contains("15 minutes"));
+            assertTrue(message.body().contains("Important"));
+        }
+
+        @Test
+        @DisplayName("Should include fallback link text")
+        void shouldIncludeFallbackLinkText() {
+            String resetLink = "http://localhost:3000/reset-password?token=test123";
+            NotificationEventV1 event = createEventWithAttributes(
+                    NotificationType.PASSWORD_RESET,
+                    Map.of("resetLink", resetLink)
+            );
+
+            NotificationMessage message = templateService.render(
+                    event, NotificationEventV1.Channel.EMAIL, recipient, null);
+
+            // The link should appear twice: once in button, once as fallback text
+            String body = message.body();
+            int firstOccurrence = body.indexOf(resetLink);
+            int secondOccurrence = body.indexOf(resetLink, firstOccurrence + 1);
+            assertTrue(secondOccurrence > firstOccurrence, "Reset link should appear twice (button and fallback)");
         }
     }
 

@@ -1,10 +1,13 @@
 package com.taskmanager.controller;
 
 import com.taskmanager.dtos.AuthResponseDto;
+import com.taskmanager.dtos.ForgotPasswordRequestDto;
 import com.taskmanager.dtos.LoginRequestDto;
+import com.taskmanager.dtos.MessageResponseDto;
+import com.taskmanager.dtos.ResetPasswordRequestDto;
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
-import com.taskmanager.service.AuthServiceImpl;
+import com.taskmanager.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
-  private final AuthServiceImpl authService;
+  private final AuthService authService;
 
   @PostMapping("/register")
   public ResponseEntity<UserResponseDto> register(@Valid @RequestBody UserRequestDto request) {
@@ -29,5 +32,26 @@ public class AuthController {
   @PostMapping("/login")
   public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginRequestDto request) {
     return ResponseEntity.ok(authService.login(request));
+  }
+
+  @PostMapping("/forgot-password")
+  public ResponseEntity<MessageResponseDto> forgotPassword(
+      @Valid @RequestBody ForgotPasswordRequestDto request) {
+    authService.forgotPassword(request);
+    // Always return success to prevent email enumeration
+    return ResponseEntity.ok(
+        MessageResponseDto.builder()
+            .message("If your email is registered, you will receive a password reset link shortly.")
+            .build());
+  }
+
+  @PostMapping("/reset-password")
+  public ResponseEntity<MessageResponseDto> resetPassword(
+      @Valid @RequestBody ResetPasswordRequestDto request) {
+    authService.resetPassword(request);
+    return ResponseEntity.ok(
+        MessageResponseDto.builder()
+            .message("Password reset successful. You can now login with your new password.")
+            .build());
   }
 }
