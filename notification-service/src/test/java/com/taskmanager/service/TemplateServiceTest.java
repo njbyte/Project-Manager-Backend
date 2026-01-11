@@ -535,7 +535,7 @@ class TemplateServiceTest {
                     NotificationType.PASSWORD_RESET,
                     Map.of(
                             "userName", "John Doe",
-                            "resetLink", "http://localhost:3000/reset-password?token=abc123",
+                            "resetLink", "http://localhost:5173/reset-password?token=abc123",
                             "resetToken", "abc123",
                             "userEmail", "john@example.com",
                             "expirationMinutes", 30
@@ -549,7 +549,7 @@ class TemplateServiceTest {
             assertTrue(message.isHtml(), "Password reset email should be HTML");
             assertTrue(message.subject().contains("Reset Your Password"));
             assertTrue(message.body().contains("John Doe"));
-            assertTrue(message.body().contains("http://localhost:3000/reset-password?token=abc123"));
+            assertTrue(message.body().contains("http://localhost:5173/reset-password?token=abc123"));
             assertTrue(message.body().contains("30 minutes"));
             assertTrue(message.body().contains("<!DOCTYPE html>"));
             assertTrue(message.body().contains("Reset My Password"));
@@ -598,7 +598,7 @@ class TemplateServiceTest {
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.PASSWORD_RESET,
                     Map.of(
-                            "resetLink", "http://localhost:3000/reset",
+                            "resetLink", "http://localhost:5173/reset",
                             "expirationMinutes", 15
                     )
             );
@@ -613,7 +613,7 @@ class TemplateServiceTest {
         @Test
         @DisplayName("Should include fallback link text")
         void shouldIncludeFallbackLinkText() {
-            String resetLink = "http://localhost:3000/reset-password?token=test123";
+            String resetLink = "http://localhost:5173/reset-password?token=test123";
             NotificationEventV1 event = createEventWithAttributes(
                     NotificationType.PASSWORD_RESET,
                     Map.of("resetLink", resetLink)
