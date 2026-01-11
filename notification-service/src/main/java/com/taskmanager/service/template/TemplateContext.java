@@ -72,6 +72,15 @@ public record TemplateContext(
         return getString("userEmail", "");
     }
 
+    // Email verification specific accessors
+    public String verificationLink() {
+        return getString("verificationLink", "");
+    }
+
+    public String verificationToken() {
+        return getString("verificationToken", "");
+    }
+
     public int expirationMinutes() {
         Object value = attributes != null ? attributes.get("expirationMinutes") : null;
         if (value instanceof Number) {

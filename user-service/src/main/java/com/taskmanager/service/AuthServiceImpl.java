@@ -117,7 +117,10 @@ public class AuthServiceImpl implements AuthService {
 
     log.info("User registered and verification email sent for user: {}", savedUser.getId());
 
-    return userMapper.toResponseDto(savedUser);
+    UserResponseDto responseDto = userMapper.toResponseDto(savedUser);
+    // Temporary: include verification token in response for development/testing
+    responseDto.setVerificationToken(plainToken);
+    return responseDto;
   }
 
   @Override
