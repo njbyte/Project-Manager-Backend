@@ -49,6 +49,12 @@ public class NotificationProcessor {
             return;
         }
         
+        // Handle EMAIL_VERIFICATION differently - no gRPC call needed
+        if (event.type() == NotificationType.EMAIL_VERIFICATION) {
+            processEmailVerification(event);
+            return;
+        }
+        
         // Single batch call to resolve all users (recipients + actor)
         ResolvedAudience resolvedAudience = audienceResolver.resolve(event);
         logger.info("Resolved {} recipients for event {}", resolvedAudience.recipients().size(), event.eventId());
@@ -128,6 +134,53 @@ public class NotificationProcessor {
         }
         
         logger.info("Finished processing PASSWORD_RESET event {}", event.eventId());
+    }
+
+    /**
+     * Process EMAIL_VERIFICATION notifications.
+     * These are special because the user email is provided in the event attributes,
+     * no need to resolve via gRPC.
+     */
+    private void processEmailVerification(NotificationEventV1 event) {
+        logger.info("Processing EMAIL_VERIFICATION event: {}", event.eventId());
+        
+        Map<String, Object> attrs = event.attributes();
+        if (attrs == null) {
+            logger.error("EMAIL_VERIFICATION event missing attributes: {}", event.eventId());
+            return;
+        }
+        
+        String userEmail = getStringAttribute(attrs, "userEmail");
+        String userName = getStringAttribute(attrs, "userName");
+        Long targetUserId = event.entities() != null ? event.entities().targetUserId() : null;
+        
+        if (userEmail == null || userEmail.isBlank()) {
+            logger.error("EMAIL_VERIFICATION event missing userEmail attribute: {}", event.eventId());
+            return;
+        }
+        
+        // Create a resolved recipient from the event attributes
+        ResolvedRecipient recipient = new ResolvedRecipient(
+                targetUserId != null ? targetUserId : 0L,
+                userName != null ? userName : "User",
+                userEmail,
+                "en" // default locale
+        );
+        
+        DeliveryPlan plan = deliveryPlan(event);
+        
+        for (NotificationEventV1.Channel ch : plan.channels()) {
+            NotificationMessage msg = templateService.render(event, ch, recipient, null);
+            NotificationChannel sender = channels.get(ch);
+            if (sender == null) {
+                logger.warn("No channel implementation found for: {}", ch);
+                continue;
+            }
+            logger.info("Sending EMAIL_VERIFICATION {} notification to {} for event {}", ch, recipient.email(), event.eventId());
+            sender.send(recipient, msg, event);
+        }
+        
+        logger.info("Finished processing EMAIL_VERIFICATION event {}", event.eventId());
     }
 
     private DeliveryPlan deliveryPlan(NotificationEventV1 event) {

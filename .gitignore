@@ -24,9 +24,11 @@ bin/
 .env
 
 
-project-service/src/main/resources/db
-user-service/src/main/resources/db
-task-service/src/main/resources/db
+# Ignore seeding data only (migrations should be versioned)
+project-service/src/main/resources/db/seeding/
+user-service/src/main/resources/db/seeding/
+task-service/src/main/resources/db/seeding/
+
 #k8s
 k8s/secrets.yml
 

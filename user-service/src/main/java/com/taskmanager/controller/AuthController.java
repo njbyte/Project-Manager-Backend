@@ -12,9 +12,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -52,6 +54,15 @@ public class AuthController {
     return ResponseEntity.ok(
         MessageResponseDto.builder()
             .message("Password reset successful. You can now login with your new password.")
+            .build());
+  }
+
+  @GetMapping("/verify-email")
+  public ResponseEntity<MessageResponseDto> verifyEmail(@RequestParam("token") String token) {
+    authService.verifyEmail(token);
+    return ResponseEntity.ok(
+        MessageResponseDto.builder()
+            .message("Email verified successfully. You can now login to your account.")
             .build());
   }
 }

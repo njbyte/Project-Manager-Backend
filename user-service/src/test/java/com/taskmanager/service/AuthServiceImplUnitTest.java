@@ -18,8 +18,10 @@ import com.taskmanager.exceptions.InvalidTokenException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.messaging.UserEventPublisher;
+import com.taskmanager.model.EmailVerificationToken;
 import com.taskmanager.model.PasswordResetToken;
 import com.taskmanager.model.User;
+import com.taskmanager.repository.EmailVerificationTokenRepository;
 import com.taskmanager.repository.PasswordResetTokenRepository;
 import com.taskmanager.repository.UserRepository;
 import com.taskmanager.util.JwtUtil;
@@ -38,6 +40,7 @@ class AuthServiceImplTest {
 
   @Mock private UserRepository userRepository;
   @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
+  @Mock private EmailVerificationTokenRepository emailVerificationTokenRepository;
   @Mock private UserMapper userMapper;
   @Mock private PasswordEncoder passwordEncoder;
   @Mock private JwtUtil jwtUtil;
@@ -48,25 +51,36 @@ class AuthServiceImplTest {
   @Test
   void createUser_ShouldSaveUser_WhenEmailIsUnique() {
     // Arrange
+    ReflectionTestUtils.setField(authService, "emailVerificationTokenExpirationMinutes", 1440);
+    ReflectionTestUtils.setField(authService, "emailVerificationUrl", "http://localhost:8080/api/v1/auth/verify-email");
+    
     UserRequestDto req =
         UserRequestDto.builder().email("test@test.com").passwordHash("rawPass").build();
     User mappedUser = new User();
     User savedUser = new User();
     savedUser.setId(1L);
+    savedUser.setEmail("test@test.com");
 
     when(userRepository.existsByEmail(req.getEmail())).thenReturn(false);
     when(userMapper.toUser(req)).thenReturn(mappedUser);
     when(passwordEncoder.encode("rawPass")).thenReturn("encodedPass");
     when(userRepository.save(mappedUser)).thenReturn(savedUser);
+    when(emailVerificationTokenRepository.save(any(EmailVerificationToken.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
     when(userMapper.toResponseDto(savedUser)).thenReturn(UserResponseDto.builder().id(1L).build());
 
     // Act
-    authService.createUser(req);
+    UserResponseDto result = authService.createUser(req);
 
     // Assert
     verify(passwordEncoder).encode("rawPass");
     verify(userRepository).save(mappedUser);
+    verify(emailVerificationTokenRepository).save(any(EmailVerificationToken.class));
+    verify(userEventPublisher).publish(any());
     assertEquals("encodedPass", mappedUser.getPasswordHash());
+    assertEquals(false, mappedUser.getEmailVerified());
+    // Temporary: verification token should be included in response
+    assertNotNull(result.getVerificationToken());
   }
 
   @Test
@@ -86,7 +100,7 @@ class AuthServiceImplTest {
     // Arrange
     LoginRequestDto req = new LoginRequestDto("user@test.com", "password123");
     User user =
-        User.builder().id(1L).email("user@test.com").passwordHash("encodedPassword").build();
+        User.builder().id(1L).email("user@test.com").passwordHash("encodedPassword").emailVerified(true).build();
 
     when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.of(user));
     when(passwordEncoder.matches(req.getPassword(), user.getPasswordHash())).thenReturn(true);
@@ -260,6 +274,122 @@ class AuthServiceImplTest {
     // Act & Assert
     assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
     
+    verify(userRepository, never()).save(any());
+  }
+
+  // ========== Email Verification Tests ==========
+
+  @Test
+  void login_ShouldThrowEmailNotVerifiedException_WhenEmailNotVerified() {
+    // Arrange
+    LoginRequestDto req = new LoginRequestDto("user@test.com", "password123");
+    User user = User.builder()
+        .id(1L)
+        .email("user@test.com")
+        .passwordHash("encodedPassword")
+        .emailVerified(false)
+        .build();
+
+    when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.of(user));
+    when(passwordEncoder.matches(req.getPassword(), user.getPasswordHash())).thenReturn(true);
+
+    // Act & Assert
+    com.taskmanager.exceptions.EmailNotVerifiedException exception = assertThrows(
+        com.taskmanager.exceptions.EmailNotVerifiedException.class,
+        () -> authService.login(req)
+    );
+    assertEquals("Please verify your email before logging in", exception.getMessage());
+  }
+
+  @Test
+  void verifyEmail_ShouldMarkEmailAsVerified_WhenTokenIsValid() {
+    // Arrange
+    String plainToken = "valid-verification-token";
+    User user = User.builder()
+        .id(1L)
+        .email("user@test.com")
+        .emailVerified(false)
+        .build();
+    EmailVerificationToken token = EmailVerificationToken.builder()
+        .id(1L)
+        .user(user)
+        .tokenHash(anyValidTokenHash())
+        .expiresAt(LocalDateTime.now().plusMinutes(30))
+        .used(false)
+        .build();
+
+    when(emailVerificationTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+
+    // Act
+    authService.verifyEmail(plainToken);
+
+    // Assert
+    verify(userRepository).save(user);
+    verify(emailVerificationTokenRepository).save(token);
+    verify(emailVerificationTokenRepository).invalidateAllTokensForUser(user.getId());
+    assertTrue(user.getEmailVerified());
+    assertTrue(token.getUsed());
+  }
+
+  @Test
+  void verifyEmail_ShouldThrowInvalidTokenException_WhenTokenNotFound() {
+    // Arrange
+    String plainToken = "invalid-token";
+    when(emailVerificationTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
+
+    // Act & Assert
+    assertThrows(InvalidTokenException.class, () -> authService.verifyEmail(plainToken));
+
+    verify(userRepository, never()).save(any());
+  }
+
+  @Test
+  void verifyEmail_ShouldThrowInvalidTokenException_WhenTokenIsExpired() {
+    // Arrange
+    String plainToken = "expired-token";
+    User user = User.builder()
+        .id(1L)
+        .email("user@test.com")
+        .emailVerified(false)
+        .build();
+    EmailVerificationToken token = EmailVerificationToken.builder()
+        .id(1L)
+        .user(user)
+        .tokenHash(anyValidTokenHash())
+        .expiresAt(LocalDateTime.now().minusMinutes(1)) // Expired
+        .used(false)
+        .build();
+
+    when(emailVerificationTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+
+    // Act & Assert
+    assertThrows(InvalidTokenException.class, () -> authService.verifyEmail(plainToken));
+
+    verify(userRepository, never()).save(any());
+  }
+
+  @Test
+  void verifyEmail_ShouldThrowInvalidTokenException_WhenTokenAlreadyUsed() {
+    // Arrange
+    String plainToken = "used-token";
+    User user = User.builder()
+        .id(1L)
+        .email("user@test.com")
+        .emailVerified(false)
+        .build();
+    EmailVerificationToken token = EmailVerificationToken.builder()
+        .id(1L)
+        .user(user)
+        .tokenHash(anyValidTokenHash())
+        .expiresAt(LocalDateTime.now().plusMinutes(30))
+        .used(true) // Already used
+        .build();
+
+    when(emailVerificationTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+
+    // Act & Assert
+    assertThrows(InvalidTokenException.class, () -> authService.verifyEmail(plainToken));
+
     verify(userRepository, never()).save(any());
   }
 
