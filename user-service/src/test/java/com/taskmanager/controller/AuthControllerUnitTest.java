@@ -1,6 +1,8 @@
 package com.taskmanager.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,10 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskmanager.dtos.AuthResponseDto;
 import com.taskmanager.dtos.LoginRequestDto;
+import com.taskmanager.dtos.ResetPasswordRequestDto;
 import com.taskmanager.dtos.UserRequestDto;
 import com.taskmanager.dtos.UserResponseDto;
 import com.taskmanager.exceptions.EmailAlreadyExistsException;
 import com.taskmanager.exceptions.InvalidCredentialsException;
+import com.taskmanager.exceptions.InvalidTokenException;
 import com.taskmanager.service.AuthServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,6 +118,41 @@ public class AuthControllerUnitTest {
     mockMvc
         .perform(
             post("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void resetPassword_ShouldReturn200_WhenTokenValid() throws Exception {
+    String token = "valid-reset-token";
+    ResetPasswordRequestDto req = ResetPasswordRequestDto.builder()
+        .newPassword("newPassword123")
+        .build();
+
+    doNothing().when(authService).resetPassword(anyString(), any(ResetPasswordRequestDto.class));
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/reset-password/" + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(req)))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void resetPassword_ShouldReturn400_WhenTokenInvalid() throws Exception {
+    String token = "invalid-token";
+    ResetPasswordRequestDto req = ResetPasswordRequestDto.builder()
+        .newPassword("newPassword123")
+        .build();
+
+    org.mockito.Mockito.doThrow(new InvalidTokenException("Invalid or expired token"))
+        .when(authService).resetPassword(anyString(), any(ResetPasswordRequestDto.class));
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/reset-password/" + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
         .andExpect(status().isBadRequest());

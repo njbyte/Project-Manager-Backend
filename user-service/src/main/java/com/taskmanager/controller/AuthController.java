@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -47,10 +48,11 @@ public class AuthController {
             .build());
   }
 
-  @PostMapping("/reset-password")
+  @PostMapping("/reset-password/{token}")
   public ResponseEntity<MessageResponseDto> resetPassword(
+      @PathVariable("token") String token,
       @Valid @RequestBody ResetPasswordRequestDto request) {
-    authService.resetPassword(request);
+    authService.resetPassword(token, request);
     return ResponseEntity.ok(
         MessageResponseDto.builder()
             .message("Password reset successful. You can now login with your new password.")
