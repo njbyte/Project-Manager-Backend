@@ -14,7 +14,7 @@ public interface AuthService {
 
   void forgotPassword(ForgotPasswordRequestDto request);
 
-  void resetPassword(ResetPasswordRequestDto request);
+  void resetPassword(String token, ResetPasswordRequestDto request);
 
   void verifyEmail(String token);
 }

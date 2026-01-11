@@ -143,7 +143,7 @@ class AuthServiceImplTest {
   void forgotPassword_ShouldCreateTokenAndPublishEvent_WhenEmailExists() {
     // Arrange
     ReflectionTestUtils.setField(authService, "tokenExpirationMinutes", 30);
-    ReflectionTestUtils.setField(authService, "frontendResetUrl", "http://localhost:3000/reset-password");
+    ReflectionTestUtils.setField(authService, "frontendResetUrl", "http://localhost:5173/reset-password");
     
     ForgotPasswordRequestDto req = new ForgotPasswordRequestDto("user@test.com");
     User user = User.builder().id(1L).email("user@test.com").firstName("John").build();
@@ -178,7 +178,7 @@ class AuthServiceImplTest {
   void forgotPassword_ShouldNormalizeEmail_ToLowerCase() {
     // Arrange
     ReflectionTestUtils.setField(authService, "tokenExpirationMinutes", 30);
-    ReflectionTestUtils.setField(authService, "frontendResetUrl", "http://localhost:3000/reset-password");
+    ReflectionTestUtils.setField(authService, "frontendResetUrl", "http://localhost:5173/reset-password");
     
     ForgotPasswordRequestDto req = new ForgotPasswordRequestDto("USER@TEST.COM");
     User user = User.builder().id(1L).email("user@test.com").firstName("John").build();
@@ -199,9 +199,10 @@ class AuthServiceImplTest {
   @Test
   void resetPassword_ShouldUpdatePassword_WhenTokenIsValid() {
     // Arrange
-    ResetPasswordRequestDto req = new ResetPasswordRequestDto("valid-token", "newPassword123");
+    String token = "valid-token";
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("newPassword123");
     User user = User.builder().id(1L).email("user@test.com").build();
-    PasswordResetToken token = PasswordResetToken.builder()
+    PasswordResetToken resetToken = PasswordResetToken.builder()
         .id(1L)
         .user(user)
         .tokenHash(anyValidTokenHash())
@@ -209,28 +210,29 @@ class AuthServiceImplTest {
         .used(false)
         .build();
     
-    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(resetToken));
     when(passwordEncoder.encode("newPassword123")).thenReturn("encodedNewPassword");
     
     // Act
-    authService.resetPassword(req);
+    authService.resetPassword(token, req);
     
     // Assert
     verify(userRepository).save(user);
-    verify(passwordResetTokenRepository).save(token);
+    verify(passwordResetTokenRepository).save(resetToken);
     verify(passwordResetTokenRepository).invalidateAllTokensForUser(user.getId());
     assertEquals("encodedNewPassword", user.getPasswordHash());
-    assertTrue(token.getUsed());
+    assertTrue(resetToken.getUsed());
   }
 
   @Test
   void resetPassword_ShouldThrowInvalidTokenException_WhenTokenNotFound() {
     // Arrange
-    ResetPasswordRequestDto req = new ResetPasswordRequestDto("invalid-token", "newPassword123");
+    String token = "invalid-token";
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("newPassword123");
     when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
     
     // Act & Assert
-    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
+    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(token, req));
     
     verify(userRepository, never()).save(any());
   }
@@ -238,9 +240,10 @@ class AuthServiceImplTest {
   @Test
   void resetPassword_ShouldThrowInvalidTokenException_WhenTokenIsExpired() {
     // Arrange
-    ResetPasswordRequestDto req = new ResetPasswordRequestDto("expired-token", "newPassword123");
+    String token = "expired-token";
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("newPassword123");
     User user = User.builder().id(1L).email("user@test.com").build();
-    PasswordResetToken token = PasswordResetToken.builder()
+    PasswordResetToken resetToken = PasswordResetToken.builder()
         .id(1L)
         .user(user)
         .tokenHash(anyValidTokenHash())
@@ -248,10 +251,10 @@ class AuthServiceImplTest {
         .used(false)
         .build();
     
-    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(resetToken));
     
     // Act & Assert
-    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
+    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(token, req));
     
     verify(userRepository, never()).save(any());
   }
@@ -259,9 +262,10 @@ class AuthServiceImplTest {
   @Test
   void resetPassword_ShouldThrowInvalidTokenException_WhenTokenAlreadyUsed() {
     // Arrange
-    ResetPasswordRequestDto req = new ResetPasswordRequestDto("used-token", "newPassword123");
+    String token = "used-token";
+    ResetPasswordRequestDto req = new ResetPasswordRequestDto("newPassword123");
     User user = User.builder().id(1L).email("user@test.com").build();
-    PasswordResetToken token = PasswordResetToken.builder()
+    PasswordResetToken resetToken = PasswordResetToken.builder()
         .id(1L)
         .user(user)
         .tokenHash(anyValidTokenHash())
@@ -269,10 +273,10 @@ class AuthServiceImplTest {
         .used(true) // Already used
         .build();
     
-    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+    when(passwordResetTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(resetToken));
     
     // Act & Assert
-    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(req));
+    assertThrows(InvalidTokenException.class, () -> authService.resetPassword(token, req));
     
     verify(userRepository, never()).save(any());
   }

@@ -62,13 +62,13 @@ public class AuthServiceImpl implements AuthService {
   @Value("${app.password-reset.token-expiration-minutes:30}")
   private int tokenExpirationMinutes;
 
-  @Value("${app.password-reset.frontend-url:http://localhost:3000/reset-password}")
+  @Value("${app.password-reset.frontend-url:http://localhost:5173/reset-password}")
   private String frontendResetUrl;
 
   @Value("${app.email-verification.token-expiration-minutes:1440}")
   private int emailVerificationTokenExpirationMinutes;
 
-  @Value("${app.email-verification.frontend-url:http://localhost:8080/api/v1/auth/verify-email}")
+  @Value("${app.email-verification.frontend-url:http://localhost:5173/verify-email}")
   private String emailVerificationUrl;
 
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -188,8 +188,8 @@ public class AuthServiceImpl implements AuthService {
 
   @Override
   @Transactional
-  public void resetPassword(ResetPasswordRequestDto request) {
-    String tokenHash = hashToken(request.getToken());
+  public void resetPassword(String token, ResetPasswordRequestDto request) {
+    String tokenHash = hashToken(token);
     
     PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHash(tokenHash)
             .orElseThrow(() -> new InvalidTokenException("Invalid or expired reset token"));
