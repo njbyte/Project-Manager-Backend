@@ -24,4 +24,6 @@ public interface ProjectService {
   Page<RichProjectMembers> getProjectMembers(Long projectId, Pageable pageable);
 
   Page<ProjectResponse> getProjectsByOwner(Long ownerId, Pageable pageable);
+
+  Page<ProjectResponse> getProjectsByMembership(Long userId, Pageable pageable);
 }

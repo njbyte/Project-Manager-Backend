@@ -250,4 +250,11 @@ public class ProjectServiceImpl implements ProjectService {
     Page<Project> projects = projectRepository.findByOwnerId(ownerId, pageable);
     return projects.map(projectMapper::toProjectResponseDto);
   }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Page<ProjectResponse> getProjectsByMembership(Long userId, Pageable pageable) {
+    Page<Project> projects = projectRepository.findProjectsWhereMemberButNotOwner(userId, pageable);
+    return projects.map(projectMapper::toProjectResponseDto);
+  }
 }
