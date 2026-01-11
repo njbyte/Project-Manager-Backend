@@ -108,6 +108,19 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
   }
 
+  @ExceptionHandler(EmailNotVerifiedException.class)
+  public ResponseEntity<ErrorResponseDto> handleEmailNotVerifiedException(
+      EmailNotVerifiedException ex) {
+    ErrorResponseDto error =
+        ErrorResponseDto.builder()
+            .timestamp(LocalDateTime.now())
+            .status(HttpStatus.FORBIDDEN.value())
+            .error("Email Not Verified")
+            .message(ex.getMessage())
+            .build();
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+  }
+
   @ExceptionHandler(FileStorageException.class)
   public ResponseEntity<ErrorResponseDto> handleFileStorageException(FileStorageException ex) {
     ErrorResponseDto error =

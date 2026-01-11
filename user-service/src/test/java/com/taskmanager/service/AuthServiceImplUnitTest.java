@@ -18,8 +18,10 @@ import com.taskmanager.exceptions.InvalidTokenException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.messaging.UserEventPublisher;
+import com.taskmanager.model.EmailVerificationToken;
 import com.taskmanager.model.PasswordResetToken;
 import com.taskmanager.model.User;
+import com.taskmanager.repository.EmailVerificationTokenRepository;
 import com.taskmanager.repository.PasswordResetTokenRepository;
 import com.taskmanager.repository.UserRepository;
 import com.taskmanager.util.JwtUtil;
@@ -38,6 +40,7 @@ class AuthServiceImplTest {
 
   @Mock private UserRepository userRepository;
   @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
+  @Mock private EmailVerificationTokenRepository emailVerificationTokenRepository;
   @Mock private UserMapper userMapper;
   @Mock private PasswordEncoder passwordEncoder;
   @Mock private JwtUtil jwtUtil;
@@ -48,16 +51,22 @@ class AuthServiceImplTest {
   @Test
   void createUser_ShouldSaveUser_WhenEmailIsUnique() {
     // Arrange
+    ReflectionTestUtils.setField(authService, "emailVerificationTokenExpirationMinutes", 1440);
+    ReflectionTestUtils.setField(authService, "emailVerificationUrl", "http://localhost:8080/api/v1/auth/verify-email");
+    
     UserRequestDto req =
         UserRequestDto.builder().email("test@test.com").passwordHash("rawPass").build();
     User mappedUser = new User();
     User savedUser = new User();
     savedUser.setId(1L);
+    savedUser.setEmail("test@test.com");
 
     when(userRepository.existsByEmail(req.getEmail())).thenReturn(false);
     when(userMapper.toUser(req)).thenReturn(mappedUser);
     when(passwordEncoder.encode("rawPass")).thenReturn("encodedPass");
     when(userRepository.save(mappedUser)).thenReturn(savedUser);
+    when(emailVerificationTokenRepository.save(any(EmailVerificationToken.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
     when(userMapper.toResponseDto(savedUser)).thenReturn(UserResponseDto.builder().id(1L).build());
 
     // Act
@@ -66,7 +75,10 @@ class AuthServiceImplTest {
     // Assert
     verify(passwordEncoder).encode("rawPass");
     verify(userRepository).save(mappedUser);
+    verify(emailVerificationTokenRepository).save(any(EmailVerificationToken.class));
+    verify(userEventPublisher).publish(any());
     assertEquals("encodedPass", mappedUser.getPasswordHash());
+    assertEquals(false, mappedUser.getEmailVerified());
   }
 
   @Test
@@ -86,7 +98,7 @@ class AuthServiceImplTest {
     // Arrange
     LoginRequestDto req = new LoginRequestDto("user@test.com", "password123");
     User user =
-        User.builder().id(1L).email("user@test.com").passwordHash("encodedPassword").build();
+        User.builder().id(1L).email("user@test.com").passwordHash("encodedPassword").emailVerified(true).build();
 
     when(userRepository.findByEmail(req.getEmail())).thenReturn(Optional.of(user));
     when(passwordEncoder.matches(req.getPassword(), user.getPasswordHash())).thenReturn(true);
