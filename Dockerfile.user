@@ -28,6 +28,8 @@ COPY --from=builder /app/user-service/build/libs/*.jar app.jar
 RUN addgroup -S spring && adduser -S spring -G spring
 USER spring:spring
 
-# 8. Set the PROD profile by default
-# This forces the app to use application-prod.yml
-ENTRYPOINT ["java", "-Dspring.profiles.active=prod", "-jar", "app.jar"]
+# 8. Expose HTTP and gRPC ports
+EXPOSE 8080 9090
+
+# 9. Set the Docker profile by default
+ENTRYPOINT ["java", "-Dspring.profiles.active=docker", "-jar", "app.jar"]
