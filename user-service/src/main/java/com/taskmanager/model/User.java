@@ -51,4 +51,8 @@ public class User {
 
   @Column(name = "profile_picture_url", length = 500)
   private String profilePictureUrl;
+
+  @Column(name = "email_verified", nullable = false)
+  @Builder.Default
+  private Boolean emailVerified = false;
 }

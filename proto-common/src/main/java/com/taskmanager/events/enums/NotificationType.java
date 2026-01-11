@@ -7,6 +7,7 @@ public enum NotificationType {
     PROJECT_MEMBER_ADDED,
     PROJECT_MEMBER_REMOVED,
     PROJECT_DELETED,         // notify all project members when project is deleted
-    PASSWORD_RESET           // notify user with password reset link
+    PASSWORD_RESET,          // notify user with password reset link
+    EMAIL_VERIFICATION       // notify user with email verification link
     // later: COMMENT_ADDED, DEADLINE_SOON, MENTION, ...
 }

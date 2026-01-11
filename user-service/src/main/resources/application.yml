@@ -11,6 +11,7 @@ spring:
       ddl-auto: none
     show-sql: true
     properties:
+
       hibernate:
         format_sql: true
   flyway:
@@ -39,6 +40,9 @@ app:
   password-reset:
     token-expiration-minutes: 30
     frontend-url: http://localhost:3000/reset-password
+  email-verification:
+    token-expiration-minutes: 1440  # 24 hours
+    frontend-url: http://localhost:8080/api/v1/auth/verify-email
   file-storage:
     base-path: C:/OutsideProgramFiles/images
 

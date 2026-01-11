@@ -15,13 +15,16 @@ import com.taskmanager.events.NotificationEventV1.Channel;
 import com.taskmanager.events.NotificationEventV1.Priority;
 import com.taskmanager.events.enums.NotificationType;
 import com.taskmanager.exceptions.EmailAlreadyExistsException;
+import com.taskmanager.exceptions.EmailNotVerifiedException;
 import com.taskmanager.exceptions.InvalidCredentialsException;
 import com.taskmanager.exceptions.InvalidTokenException;
 import com.taskmanager.exceptions.UserNotFoundException;
 import com.taskmanager.mapper.UserMapper;
 import com.taskmanager.messaging.UserEventPublisher;
+import com.taskmanager.model.EmailVerificationToken;
 import com.taskmanager.model.PasswordResetToken;
 import com.taskmanager.model.User;
+import com.taskmanager.repository.EmailVerificationTokenRepository;
 import com.taskmanager.repository.PasswordResetTokenRepository;
 import com.taskmanager.repository.UserRepository;
 import com.taskmanager.util.JwtUtil;
@@ -50,6 +53,7 @@ public class AuthServiceImpl implements AuthService {
 
   private final UserRepository userRepository;
   private final PasswordResetTokenRepository passwordResetTokenRepository;
+  private final EmailVerificationTokenRepository emailVerificationTokenRepository;
   private final UserMapper userMapper;
   private final PasswordEncoder passwordEncoder;
   private final JwtUtil jwtUtil;
@@ -61,10 +65,17 @@ public class AuthServiceImpl implements AuthService {
   @Value("${app.password-reset.frontend-url:http://localhost:3000/reset-password}")
   private String frontendResetUrl;
 
+  @Value("${app.email-verification.token-expiration-minutes:1440}")
+  private int emailVerificationTokenExpirationMinutes;
+
+  @Value("${app.email-verification.frontend-url:http://localhost:8080/api/v1/auth/verify-email}")
+  private String emailVerificationUrl;
+
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
   private static final int TOKEN_LENGTH = 32; // 256 bits
 
   @Override
+  @Transactional
   public UserResponseDto createUser(UserRequestDto userRequestDto) {
     if (userRequestDto == null) {
       throw new IllegalArgumentException();
@@ -80,9 +91,36 @@ public class AuthServiceImpl implements AuthService {
     User user = userMapper.toUser(userRequestDto);
     // hash the password before saving
     user.setPasswordHash(passwordEncoder.encode(userRequestDto.getPasswordHash()));
+    // Set email as not verified
+    user.setEmailVerified(false);
 
     User savedUser = userRepository.save(user);
-    return userMapper.toResponseDto(savedUser);
+
+    // Generate and save email verification token
+    String plainToken = generateSecureToken();
+    String tokenHash = hashToken(plainToken);
+
+    EmailVerificationToken verificationToken = EmailVerificationToken.builder()
+            .user(savedUser)
+            .tokenHash(tokenHash)
+            .expiresAt(LocalDateTime.now().plusMinutes(emailVerificationTokenExpirationMinutes))
+            .used(false)
+            .build();
+    
+    emailVerificationTokenRepository.save(verificationToken);
+
+    // Build verification link
+    String verificationLink = emailVerificationUrl + "?token=" + plainToken;
+
+    // Send email verification notification via Kafka
+    publishEmailVerificationEvent(savedUser, verificationLink, plainToken);
+
+    log.info("User registered and verification email sent for user: {}", savedUser.getId());
+
+    UserResponseDto responseDto = userMapper.toResponseDto(savedUser);
+    // Temporary: include verification token in response for development/testing
+    responseDto.setVerificationToken(plainToken);
+    return responseDto;
   }
 
   @Override
@@ -98,6 +136,11 @@ public class AuthServiceImpl implements AuthService {
 
     if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPasswordHash())) {
       throw new InvalidCredentialsException("Invalid credentials");
+    }
+
+    // Check if email is verified
+    if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+      throw new EmailNotVerifiedException("Please verify your email before logging in");
     }
 
     String token = jwtUtil.generateToken(user.getId(), user.getEmail());
@@ -220,6 +263,60 @@ public class AuthServiceImpl implements AuthService {
                     "userEmail", user.getEmail(),
                     "userName", user.getFirstName() != null ? user.getFirstName() : "User",
                     "expirationMinutes", tokenExpirationMinutes
+            ),
+            new Delivery(List.of(Channel.EMAIL), Priority.HIGH)
+    );
+
+    userEventPublisher.publish(event);
+  }
+
+  @Override
+  @Transactional
+  public void verifyEmail(String token) {
+    String tokenHash = hashToken(token);
+    
+    EmailVerificationToken verificationToken = emailVerificationTokenRepository.findByTokenHash(tokenHash)
+            .orElseThrow(() -> new InvalidTokenException("Invalid or expired verification token"));
+
+    if (!verificationToken.isValid()) {
+      throw new InvalidTokenException("Invalid or expired verification token");
+    }
+
+    // Mark user's email as verified
+    User user = verificationToken.getUser();
+    user.setEmailVerified(true);
+    userRepository.save(user);
+
+    // Mark token as used
+    verificationToken.setUsed(true);
+    emailVerificationTokenRepository.save(verificationToken);
+
+    // Invalidate all other tokens for this user
+    emailVerificationTokenRepository.invalidateAllTokensForUser(user.getId());
+
+    log.info("Email verification successful for user: {}", user.getId());
+  }
+
+  /**
+   * Publish email verification notification to Kafka
+   */
+  private void publishEmailVerificationEvent(User user, String verificationLink, String plainToken) {
+    NotificationEventV1 event = new NotificationEventV1(
+            1, // schemaVersion
+            UUID.randomUUID().toString(), // eventId
+            NotificationType.EMAIL_VERIFICATION,
+            Instant.now(),
+            new Producer("user-service", "1.0.0"),
+            UUID.randomUUID().toString(), // correlationId
+            "email-verification-" + user.getId() + "-" + System.currentTimeMillis(), // idempotencyKey
+            new Audience(List.of(new Audience.UserIds(List.of(user.getId())))),
+            new Entities(null, null, null, user.getId()),
+            Map.of(
+                    "verificationLink", verificationLink,
+                    "verificationToken", plainToken,
+                    "userEmail", user.getEmail(),
+                    "userName", user.getFirstName() != null ? user.getFirstName() : "User",
+                    "expirationMinutes", emailVerificationTokenExpirationMinutes
             ),
             new Delivery(List.of(Channel.EMAIL), Priority.HIGH)
     );
