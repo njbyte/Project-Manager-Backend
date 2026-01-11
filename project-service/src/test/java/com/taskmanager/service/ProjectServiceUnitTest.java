@@ -392,4 +392,60 @@ class ProjectServiceImplTest {
     assertTrue(result.getContent().isEmpty());
     verify(projectRepository, times(1)).findByOwnerId(ownerId, pageable);
   }
+
+  // --- Get Projects By Membership Tests ---
+
+  @Test
+  void getProjectsByMembership_UserIsMemberButNotOwner_ReturnsPage() {
+    // Arrange
+    Long userId = 2L;
+    Pageable pageable = PageRequest.of(0, 10);
+
+    Project projectWhereUserIsMember = new Project("Other Project", "Description", 5L);
+    projectWhereUserIsMember.setId(2L);
+    projectWhereUserIsMember.setCreatedAt(LocalDateTime.now());
+    projectWhereUserIsMember.setUpdatedAt(LocalDateTime.now());
+
+    Page<Project> projectPage = new PageImpl<>(List.of(projectWhereUserIsMember), pageable, 1);
+
+    ProjectResponse memberProjectResponse = new ProjectResponse();
+    memberProjectResponse.setId(2L);
+    memberProjectResponse.setName("Other Project");
+    memberProjectResponse.setDescription("Description");
+    memberProjectResponse.setOwnerId(5L);
+
+    when(projectRepository.findProjectsWhereMemberButNotOwner(userId, pageable))
+        .thenReturn(projectPage);
+    when(projectMapper.toProjectResponseDto(projectWhereUserIsMember))
+        .thenReturn(memberProjectResponse);
+
+    // Act
+    Page<ProjectResponse> result = projectService.getProjectsByMembership(userId, pageable);
+
+    // Assert
+    assertEquals(1, result.getTotalElements());
+    assertEquals(2L, result.getContent().get(0).getId());
+    assertEquals(5L, result.getContent().get(0).getOwnerId());
+    assertNotEquals(userId, result.getContent().get(0).getOwnerId());
+    verify(projectRepository, times(1)).findProjectsWhereMemberButNotOwner(userId, pageable);
+  }
+
+  @Test
+  void getProjectsByMembership_UserIsNotMemberOfAnyProject_ReturnsEmptyPage() {
+    // Arrange
+    Long userId = OTHER_USER_ID;
+    Pageable pageable = PageRequest.of(0, 10);
+    Page<Project> emptyPage = new PageImpl<>(List.of(), pageable, 0);
+
+    when(projectRepository.findProjectsWhereMemberButNotOwner(userId, pageable))
+        .thenReturn(emptyPage);
+
+    // Act
+    Page<ProjectResponse> result = projectService.getProjectsByMembership(userId, pageable);
+
+    // Assert
+    assertEquals(0, result.getTotalElements());
+    assertTrue(result.getContent().isEmpty());
+    verify(projectRepository, times(1)).findProjectsWhereMemberButNotOwner(userId, pageable);
+  }
 }
