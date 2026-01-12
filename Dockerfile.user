@@ -24,8 +24,11 @@ WORKDIR /app
 # Notice we look inside 'user-service/build/libs'
 COPY --from=builder /app/user-service/build/libs/*.jar app.jar
 
-# 7. Create a non-root user for security
-RUN addgroup -S spring && adduser -S spring -G spring
+# 7. Create a non-root user for security and setup file storage directory
+RUN addgroup -S spring && adduser -S spring -G spring && \
+    mkdir -p /app/uploads && \
+    chown -R spring:spring /app/uploads && \
+    chmod 755 /app/uploads
 USER spring:spring
 
 # 8. Expose HTTP and gRPC ports

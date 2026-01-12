@@ -7,6 +7,7 @@ import com.taskmanager.dtos.UserResponseDto;
 import com.taskmanager.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -83,5 +84,35 @@ public class UserController {
         MessageResponseDto.builder()
             .message("Profile picture deleted successfully")
             .build());
+  }
+
+  @GetMapping("/files/{userId}/{filename}")
+  public ResponseEntity<Resource> serveProfilePicture(
+      @PathVariable Long userId,
+      @PathVariable String filename) {
+    Resource resource = userService.getProfilePictureResource(userId, filename);
+    
+    if (resource == null || !resource.exists()) {
+      return ResponseEntity.notFound().build();
+    }
+    
+    MediaType mediaType = getMediaType(filename);
+    return ResponseEntity.ok()
+        .contentType(mediaType)
+        .body(resource);
+  }
+
+  private MediaType getMediaType(String filename) {
+    if (filename == null) {
+      return MediaType.APPLICATION_OCTET_STREAM;
+    }
+    String ext = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase();
+    return switch (ext) {
+      case "jpg", "jpeg" -> MediaType.IMAGE_JPEG;
+      case "png" -> MediaType.IMAGE_PNG;
+      case "gif" -> MediaType.IMAGE_GIF;
+      case "webp" -> MediaType.parseMediaType("image/webp");
+      default -> MediaType.APPLICATION_OCTET_STREAM;
+    };
   }
 }
