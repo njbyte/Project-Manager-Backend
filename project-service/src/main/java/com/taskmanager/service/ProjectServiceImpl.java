@@ -59,7 +59,12 @@ public class ProjectServiceImpl implements ProjectService {
         projectRepository
             .findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
-    if (!project.getOwnerId().equals(currentUserId)) {
+    
+    // Allow access if user is owner OR member of the project
+    boolean isOwner = project.getOwnerId().equals(currentUserId);
+    boolean isMember = projectMemberRepository.existsByIdUserIdAndIdProjectId(currentUserId, id);
+    
+    if (!isOwner && !isMember) {
       throw new ForbiddenException();
     }
     return projectMapper.toProjectResponseDto(project);
@@ -206,7 +211,12 @@ public class ProjectServiceImpl implements ProjectService {
                 () -> new ResourceNotFoundException("Project not found with id: " + projectId));
 
     Long currentUserId = UserContextHolder.getUserId();
-    if (!project.getOwnerId().equals(currentUserId)) {
+    
+    // Allow access if user is owner OR member of the project
+    boolean isOwner = project.getOwnerId().equals(currentUserId);
+    boolean isMember = projectMemberRepository.existsByIdUserIdAndIdProjectId(currentUserId, projectId);
+    
+    if (!isOwner && !isMember) {
       throw new ForbiddenException();
     }
 
@@ -248,6 +258,13 @@ public class ProjectServiceImpl implements ProjectService {
   @Override
   public Page<ProjectResponse> getProjectsByOwner(Long ownerId, Pageable pageable) {
     Page<Project> projects = projectRepository.findByOwnerId(ownerId, pageable);
+    return projects.map(projectMapper::toProjectResponseDto);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Page<ProjectResponse> getProjectsByMembership(Long userId, Pageable pageable) {
+    Page<Project> projects = projectRepository.findProjectsWhereMemberButNotOwner(userId, pageable);
     return projects.map(projectMapper::toProjectResponseDto);
   }
 }

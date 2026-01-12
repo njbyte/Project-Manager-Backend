@@ -82,4 +82,11 @@ public class ProjectController {
     Page<ProjectResponse> projects = projectService.getProjectsByOwner(userId, pageable);
     return ResponseEntity.ok(projects);
   }
+
+  @GetMapping("/member/{userId}")
+  public ResponseEntity<Page<ProjectResponse>> getProjectsByMembership(
+      @PathVariable Long userId, @PageableDefault(size = 10, page = 0) Pageable pageable) {
+    Page<ProjectResponse> projects = projectService.getProjectsByMembership(userId, pageable);
+    return ResponseEntity.ok(projects);
+  }
 }

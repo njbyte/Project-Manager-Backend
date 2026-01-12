@@ -1,8 +1,26 @@
-version: '3.8'
-#temporary Exposing ports for the localhost (localhost port):(Docker container port)
-#for later, all container must be running inside a private network, and assigning a static ip to each container
+# ============================================
+# Project Manager - Full Stack Docker Compose
+# ============================================
+# This docker-compose file includes all infrastructure and microservices.
+# 
+# Usage:
+#   Build and start all:    docker-compose up --build
+#   Start only infra:       docker-compose up postgres zookeeper kafka
+#   View logs:              docker-compose logs -f [service-name]
+#   Stop all:               docker-compose down
+#   Clean volumes:          docker-compose down -v
+#
+# Services will start in the following order:
+#   1. Infrastructure: postgres, zookeeper, kafka
+#   2. Service Discovery (Eureka)
+#   3. Business Services: user, project, task, notification
+#   4. API Gateway
 
 services:
+  # ============================================
+  # INFRASTRUCTURE SERVICES
+  # ============================================
+  
   postgres:
     image: postgres:15-alpine
     container_name: postgres
@@ -36,12 +54,20 @@ services:
       - "2181:2181"
     networks:
       - microservices-network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "2181"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
 
   kafka:
     image: confluentinc/cp-kafka:7.5.0
     container_name: kafka
     depends_on:
-      - zookeeper
+      zookeeper:
+        condition: service_healthy
     ports:
       - "9092:9092"
     environment:
@@ -52,8 +78,185 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     networks:
       - microservices-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # ============================================
+  # SERVICE DISCOVERY (EUREKA)
+  # ============================================
+  
+  service-discovery:
+    build:
+      context: .
+      dockerfile: Dockerfile.discovery
+    container_name: service-discovery
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8761/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  # ============================================
+  # BUSINESS MICROSERVICES
+  # ============================================
+
+  user-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.user
+    container_name: user-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      service-discovery:
+        condition: service_healthy
+    ports:
+      - "8081:8080"
+      - "9090:9090"
+    volumes:
+      - user-uploads:/app/uploads
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  project-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.porject
+    container_name: project-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      service-discovery:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+    ports:
+      - "8082:8080"
+      - "9091:9091"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  task-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.task
+    container_name: task-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      service-discovery:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+    ports:
+      - "8083:8080"
+      - "9093:9092"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.notification
+    container_name: notification-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      service-discovery:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+    ports:
+      - "8084:8080"
+    environment:
+      - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  # ============================================
+  # API GATEWAY
+  # ============================================
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.gateway
+    container_name: api-gateway
+    depends_on:
+      service-discovery:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+      task-service:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
 
 networks:
   microservices-network:
@@ -61,3 +264,4 @@ networks:
 
 volumes:
   postgres-data:
+  user-uploads:

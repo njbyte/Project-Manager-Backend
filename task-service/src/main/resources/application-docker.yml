@@ -1,0 +1,49 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/task_db
+    username: postgres_admin
+    password: password
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+  flyway:
+    locations: classpath:db/migration,classpath:db/seeding
+  kafka:
+    bootstrap-servers: kafka:29092
+
+server:
+  port: 8080
+
+eureka:
+  client:
+    enabled: true
+    service-url:
+      defaultZone: http://service-discovery:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    instance-id: ${spring.application.name}:${random.uuid}
+    prefer-ip-address: true
+    metadata-map:
+      gRPC_port: 9092
+
+grpc:
+  server:
+    port: 9092
+  client:
+    user-service:
+      negotiation-type: plaintext
+      address: "discovery:///user-service"
+    project-service:
+      negotiation-type: plaintext
+      address: "discovery:///project-service"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
