@@ -1,0 +1,47 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/user_db
+    username: postgres_admin
+    password: password
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+  flyway:
+    locations: classpath:db/migration,classpath:db/seeding
+  kafka:
+    bootstrap-servers: kafka:29092
+
+server:
+  port: 8080
+
+# File storage path for Docker (Linux filesystem)
+app:
+  file-storage:
+    base-path: /app/uploads
+
+eureka:
+  client:
+    enabled: true
+    service-url:
+      defaultZone: http://service-discovery:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    instance-id: ${spring.application.name}:${random.uuid}
+    prefer-ip-address: true
+    metadata-map:
+      gRPC_port: 9090
+
+grpc:
+  server:
+    port: 9090
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
