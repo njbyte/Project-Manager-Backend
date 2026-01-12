@@ -13,6 +13,8 @@ import com.taskmanager.repository.UserRepository;
 import com.taskmanager.utils.context.UserContextHolder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 @RequiredArgsConstructor
 @Service
@@ -183,5 +188,23 @@ public class UserServiceImp implements UserService {
     user.setProfilePictureUrl(null);
     userRepository.save(user);
     log.info("Removed profile picture URL for user: {}", currentUserId);
+  }
+
+  @Override
+  public Resource getProfilePictureResource(Long userId, String filename) {
+    try {
+      String fileKey = "users/" + userId + "/" + filename;
+      Path filePath = fileStorageService.getFilePath(fileKey);
+      
+      if (filePath == null || !Files.exists(filePath)) {
+        log.warn("Profile picture not found: {}", fileKey);
+        return null;
+      }
+      
+      return new UrlResource(filePath.toUri());
+    } catch (Exception e) {
+      log.error("Error loading profile picture for user {}: {}", userId, e.getMessage());
+      return null;
+    }
   }
 }

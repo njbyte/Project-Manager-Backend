@@ -112,6 +112,23 @@ public class FileStorageServiceImpl implements FileStorageService {
     }
 
     @Override
+    public Path getFilePath(String fileKey) {
+        if (fileKey == null || fileKey.isBlank()) {
+            return null;
+        }
+
+        Path filePath = storageLocation.resolve(fileKey).normalize();
+
+        // Security check: ensure the path is within the storage location
+        if (!filePath.startsWith(storageLocation)) {
+            log.warn("Attempted to access file outside storage location: {}", fileKey);
+            return null;
+        }
+
+        return filePath;
+    }
+
+    @Override
     public void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File is empty or null");
