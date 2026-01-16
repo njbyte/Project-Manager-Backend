@@ -28,6 +28,9 @@ public class GatewaySecurityConfig {
                     .permitAll()
                     .requestMatchers("/api/v1/auth/**", "/eureka/**")
                     .permitAll()
+                    // Allow public access to profile pictures (browser can't send Auth header for img src)
+                    .requestMatchers("/api/v1/users/files/**")
+                    .permitAll()
                     .anyRequest()
                     .authenticated())
         // Add our custom JWT filter before the standard auth filter
